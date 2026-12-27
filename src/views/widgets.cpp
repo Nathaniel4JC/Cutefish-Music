@@ -1,0 +1,229 @@
+#include "views/widgets.h"
+
+#include "ui/cell_layout.h"
+#include "ui/color_provider.h"
+#include "ui/painter.h"
+#include "ui/theme.h"
+
+#include <algorithm>
+#include <cmath>
+#include <tuple>
+
+using namespace cutefish::ui;
+
+namespace views {
+
+ColorRecipe textAlpha(double alpha)
+{
+    return withAlpha(ColorId::Text, alpha);
+}
+
+Color textAlphaColor(double alpha)
+{
+    return Theme::current().text.withAlpha(alpha);
+}
+
+Label* addLabel(View* parent, double size, int weight)
+{
+    auto* label = parent->addChild<Label>();
+    if (size > 0)
+        label->setFontSize(size);
+    if (weight > 0)
+        label->setWeight(weight);
+    return label;
+}
+
+void setTabular(Label* label)
+{
+    label->setFontFeatures({{"tnum", 1}});
+}
+
+void placeLabel(Label* label, double x, double y, double width, double height)
+{
+    const double own = std::ceil(label->sizeHint().height);
+    label->setGeometry({x, y + rounding::centeredStart(height, own), std::max(0.0, width), own});
+}
+
+void Clickable::pointerEnter()
+{
+    m_hovered = true;
+    requestPaint();
+}
+
+void Clickable::pointerLeave()
+{
+    m_hovered = false;
+    requestPaint();
+}
+
+void Clickable::pointerPress(const PointerEvent& event)
+{
+    if (event.button == MouseButton::Right && isEnabled() && onMenu) {
+        onMenu(mapToWindow(event.position));
+        return;
+    }
+    if (event.button != MouseButton::Left || !isEnabled())
+        return;
+    m_pressed = true;
+    requestPaint();
+}
+
+void Clickable::pointerRelease(const PointerEvent& event)
+{
+    if (!m_pressed)
+        return;
+    m_pressed = false;
+    requestPaint();
+    // Lo último: la acción puede cambiar de página.
+    if (localRect().contains(event.position) && onClicked)
+        onClicked();
+}
+
+void Clickable::enabledChanged()
+{
+    m_pressed = false;
+    requestPaint();
+}
+
+IconButton::IconButton(const std::string& glyph, double size, double iconSize)
+    : m_icon(addChild<Icon>("rp-" + glyph, iconSize))
+    , m_size(size)
+    , m_iconSize(iconSize)
+{
+}
+
+void IconButton::setGlyph(const std::string& glyph)
+{
+    m_icon->setIconName("rp-" + glyph);
+}
+
+void IconButton::setChecked(bool checked)
+{
+    if (m_checked == checked)
+        return;
+    m_checked = checked;
+    m_icon->setColor(checked ? std::optional<ColorRecipe>(ColorId::Highlight) : std::nullopt);
+    requestPaint();
+}
+
+void IconButton::enabledChanged()
+{
+    Clickable::enabledChanged();
+    setOpacity(isEnabled() ? 1 : 0.35);
+}
+
+void IconButton::layout()
+{
+    const SizeF size = geometry().size();
+    m_icon->setGeometry({rounding::centeredStart(size.width, m_iconSize), rounding::centeredStart(size.height, m_iconSize),
+                         m_iconSize, m_iconSize});
+}
+
+void IconButton::paint(Painter& painter)
+{
+    if (isEnabled() && (m_hovered || m_pressed))
+        painter.fillEllipse(localRect(), textAlphaColor(m_pressed ? 0.14 : 0.07));
+}
+
+ActionButton::ActionButton(const std::string& glyph, const std::string& text, bool prominent)
+    : m_icon(addChild<Icon>("rp-" + glyph, 14))
+    , m_label(addLabel(this, 0, 500))
+    , m_prominent(prominent)
+{
+    m_label->setText(text);
+    if (prominent) {
+        m_icon->setColor(ColorId::HighlightedText);
+        m_label->setColor(ColorId::HighlightedText);
+    }
+}
+
+SizeF ActionButton::sizeHint() const
+{
+    return {14 + 14 + 8 + std::ceil(m_label->sizeHint().width) + 16, 32};
+}
+
+void ActionButton::layout()
+{
+    const double height = geometry().height;
+    m_icon->setGeometry({14, rounding::centeredStart(height, 14), 14, 14});
+    placeLabel(m_label, 36, 0, geometry().width - 36 - 14, height);
+}
+
+void ActionButton::paint(Painter& painter)
+{
+    const Theme& theme = Theme::current();
+    const Color fill = m_prominent ? theme.highlight.withAlpha(m_pressed ? 0.8 : m_hovered ? 0.9 : 1)
+                                   : textAlphaColor(m_pressed ? 0.16 : m_hovered ? 0.11 : 0.07);
+    painter.fillRoundedRect(localRect(), geometry().height / 2, fill);
+}
+
+CoverView::CoverView(double radius)
+    : m_note(addChild<Icon>("rp-song", 24))
+    , m_image(addChild<ImageView>())
+    , m_radius(radius)
+{
+    m_image->setFillMode(ImageView::FillMode::PreserveAspectCrop);
+    m_image->setCornerRadius(radius);
+    m_image->setAutoTransform(true);
+    m_image->onStatusChanged = [this](ImageView::Status status) {
+        m_note->setVisible(status != ImageView::Status::Ready);
+        requestPaint();
+    };
+    m_note->setColor(textAlpha(0.35));
+}
+
+static Color fromHue(double hue, double saturation, double value)
+{
+    const auto channel = [&](double n) {
+        const double k = std::fmod(n + hue / 60, 6);
+        return uint8_t(std::lround(255 * (value - value * saturation * std::clamp(std::min(k, 4 - k), 0.0, 1.0))));
+    };
+    return {channel(5), channel(3), channel(1), 255};
+}
+
+std::pair<Color, Color> coverColors(const std::string& artist, const std::string& album)
+{
+    // FNV-1a: el mismo color en cada arranque.
+    uint32_t hash = 2166136261u;
+    for (const char c : album + '\n' + artist)
+        hash = (hash ^ uint8_t(c)) * 16777619u;
+    // Reparte los bits: títulos parecidos no comparten tono.
+    hash = (hash ^ (hash >> 16)) * 0x85ebca6bu;
+    hash = (hash ^ (hash >> 13)) * 0xc2b2ae35u;
+    hash ^= hash >> 16;
+    const double hue = hash % 360;
+    return {fromHue(hue, 0.5, 0.94), fromHue(std::fmod(hue + 40, 360), 0.72, 0.66)};
+}
+
+void CoverView::setAlbum(const std::string& artist, const std::string& album, const std::string& image)
+{
+    m_image->setSource(image);
+    m_note->setVisible(m_image->status() != ImageView::Status::Ready);
+    m_empty = artist.empty() && album.empty();
+    if (!m_empty)
+        std::tie(m_top, m_bottom) = coverColors(artist, album);
+    m_note->setColor(m_empty ? textAlpha(0.35) : ColorRecipe(Color {255, 255, 255, 215}));
+    requestPaint();
+}
+
+void CoverView::layout()
+{
+    const double side = std::round(geometry().width * 0.42);
+    m_note->setSize(side);
+    m_note->setGeometry({rounding::centeredStart(geometry().width, side), rounding::centeredStart(geometry().height, side),
+                         side, side});
+    m_image->setGeometry(localRect());
+}
+
+void CoverView::paint(Painter& painter)
+{
+    // El degradado asomaría por las esquinas de la imagen.
+    if (m_image->status() == ImageView::Status::Ready)
+        return;
+    if (m_empty)
+        painter.fillRoundedRect(localRect(), m_radius, textAlphaColor(0.08));
+    else
+        painter.fillRoundedRect(localRect(), m_radius, LinearGradient::vertical(localRect(), m_top, m_bottom));
+}
+
+} // namespace views

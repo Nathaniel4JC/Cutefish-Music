@@ -1,0 +1,122 @@
+#pragma once
+
+#include "core/downloads.h"
+#include "views/sidebar.h"
+
+#include "base/timer.h"
+#include "ui/window.h"
+
+#include <memory>
+#include <vector>
+
+namespace cutefish::ui {
+class ConfirmDialog;
+class FileChooser;
+class Menu;
+class Toast;
+}
+
+namespace core {
+class Backend;
+class OnlineCovers;
+class Player;
+}
+
+namespace views {
+
+class AboutDialog;
+class NameDialog;
+class TrackTable;
+
+class MainWindow
+{
+public:
+    MainWindow(core::Library& library, core::Player& player, core::Backend& backend, core::OnlineCovers& covers,
+               core::Downloads& downloads);
+    ~MainWindow();
+
+    cutefish::ui::Window& window() { return m_window; }
+    void show() { m_window.show(); }
+    void open(const Destination& destination);
+    void openAlbum(const core::Album& album);
+    void setSearch(const std::string& text);
+    void showAbout();
+
+private:
+    class Root;
+    using Tracks = std::vector<core::TrackId>;
+
+    // Lo escrito en el buscador, en la sección de YouTube.
+    void searchOnline();
+    // Las formas de terminar lo que se escribe para YouTube.
+    void suggest();
+    void hideSuggestions();
+    bool searchKey(const cutefish::ui::KeyEvent& event);
+    void toggleLyrics();
+    void lyricsToggled();
+    void libraryChanged();
+    // Vuelve a mostrar lo que lleva carátula, cuando llegan nuevas.
+    void refreshCovers();
+    void importFinished(const core::ImportResult& result);
+    void downloadsFinished(const core::Downloads::Result& result);
+    // Las carpetas o los archivos que elija el usuario.
+    void chooseMusic(bool folders);
+    void fillLibraryMenu(cutefish::ui::Menu& menu);
+    void showAddMenu();
+
+    // Crea una lista con estas canciones, que pueden ser ninguna.
+    void newPlaylist(const Tracks& tracks);
+    void renamePlaylist(core::PlaylistId id);
+    void removePlaylist(core::PlaylistId id);
+    void addToPlaylist(core::PlaylistId id, const Tracks& tracks);
+    void showPlaylistMenu(core::PlaylistId id, cutefish::ui::PointF position);
+
+    void saveOnline(const Tracks& tracks);
+    // El botón de una canción de YouTube.
+    void stateClicked(core::TrackId track);
+    // Guardar y descargar, si hay canciones de YouTube entre estas.
+    void addOnlineItems(cutefish::ui::Menu& menu, const Tracks& tracks);
+    // Lo que se puede hacer con unas canciones, además de reproducirlas.
+    void addTrackItems(cutefish::ui::Menu& menu, const Tracks& tracks);
+    void showTracksMenu(const Tracks& tracks, cutefish::ui::PointF position);
+    // Suprimir: de la lista abierta, o de la biblioteca.
+    void removeTracks(const Tracks& tracks);
+    void removeFromLibrary(const Tracks& tracks);
+    void confirm(const std::string& title, const std::string& text, const std::string& action,
+                 std::function<void()> accepted);
+    std::vector<TrackTable*> tables() const;
+
+    void updateBackground();
+    void buildMenu();
+    void addShortcuts();
+
+    core::Library& m_library;
+    core::Player& m_player;
+    core::Backend& m_backend;
+    core::OnlineCovers& m_covers;
+    cutefish::ui::Window m_window;
+    std::unique_ptr<cutefish::ui::Menu> m_menu;
+    std::unique_ptr<cutefish::ui::Menu> m_contextMenu;
+    std::unique_ptr<cutefish::ui::FileChooser> m_chooser;
+    std::unique_ptr<cutefish::ui::ConfirmDialog> m_confirm;
+    std::unique_ptr<NameDialog> m_nameDialog;
+    std::unique_ptr<AboutDialog> m_about;
+    std::unique_ptr<cutefish::ui::Toast> m_toast;
+    Root* m_root;
+    // Espera a que se deje de escribir.
+    cutefish::base::Timer m_suggestDelay;
+    // Junta las carátulas que llegan seguidas.
+    cutefish::base::Timer m_coverDelay;
+    // Las respuestas a búsquedas anteriores no cuentan.
+    int m_searchRequest = 0;
+    int m_suggestRequest = 0;
+    std::shared_ptr<char> m_alive = std::make_shared<char>();
+    cutefish::base::Subscription m_libraryChanged;
+    cutefish::base::Subscription m_playerChanged;
+    cutefish::base::Subscription m_importFinished;
+    cutefish::base::Subscription m_playbackFailed;
+    cutefish::base::Subscription m_coverChanged;
+    cutefish::base::Subscription m_downloadsFinished;
+};
+
+} // namespace views

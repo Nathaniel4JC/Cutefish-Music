@@ -1,0 +1,103 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+import 'dao/audio_proxy_dao.dart';
+import 'dao/file_dao.dart';
+import 'dao/innertube_dao.dart';
+import 'dao/lyrics_dao.dart';
+import 'dao/lyrics_store.dart';
+import 'dao/stream_dao.dart';
+import 'dao/ytm_dao.dart';
+import 'dto/stream_dto.dart';
+import 'dto/track_dto.dart';
+
+/// Lo que el reproductor puede pedir. Cada método recibe y devuelve JSON.
+class Service {
+  Service({String? cacheDirectory})
+      : this._(InnerTubeDao(cacheDirectory: cacheDirectory), cacheDirectory);
+
+  Service._(InnerTubeDao api, String? cacheDirectory)
+      : _ytm = YtmDao(api),
+        _streams = StreamDao(api) {
+    _files = FileDao(_streams, api.httpClient);
+    _lyrics = LyricsStore(
+        LyricsDao(_ytm, client: api.httpClient), cacheDirectory);
+    _streams.substituteSearch = (query) => _ytm.searchTracks(query);
+    _proxy = AudioProxyDao(_streams);
+  }
+
+  final YtmDao _ytm;
+  final StreamDao _streams;
+  late final AudioProxyDao _proxy;
+  late final FileDao _files;
+  late final LyricsStore _lyrics;
+
+  Future<Map<String, dynamic>> call(
+      String method, Map<String, dynamic> params) async {
+    switch (method) {
+      case 'search':
+        return _search(params['query'] as String);
+      case 'suggest':
+        final found = await _ytm.suggestions(params['query'] as String);
+        return {
+          'texts': [for (final suggestion in found) suggestion.text],
+        };
+      case 'lyrics':
+        return await _lyrics.find(TrackDto.fromJson(params)) ?? const {};
+      case 'stream':
+        return _stream(TrackDto.fromJson(params));
+      case 'download':
+        final track = TrackDto.fromJson(params);
+        await _files.saveAudio(
+            await _resolve(track), params['path'] as String);
+        // Para que una descargada también tenga letra sin conexión.
+        _lyrics.find(track).ignore();
+        return const {};
+      case 'cover':
+        await _files.saveCover(
+            params['url'] as String, params['path'] as String);
+        return const {};
+      default:
+        throw ArgumentError('Método desconocido: $method');
+    }
+  }
+
+  Future<Map<String, dynamic>> _search(String query) async {
+    final page = await _ytm.searchTracksPaged(query, maxPages: 2);
+    return {
+      'tracks': [for (final track in page.items) track.toJson()],
+    };
+  }
+
+  /// La dirección de donde el reproductor puede leer el audio.
+  Future<Map<String, dynamic>> _stream(TrackDto track) async {
+    // mpv lee la lista HLS directamente; un archivo va por el proxy, que lo
+    // pide a trozos.
+    final audio = await _resolve(track);
+    final url =
+        audio.isHls ? audio.urlOrPath : (await _proxy.register(audio)).toString();
+    return {'url': url};
+  }
+
+  /// HLS primero: a algunos equipos YouTube solo les deja leer el primer MiB
+  /// del archivo progresivo.
+  Future<ResolvedAudioDto> _resolve(TrackDto track) =>
+      _streams.resolveAudio(track.id, preferHls: true, track: track);
+}
+
+/// El motivo de un fallo, para mostrárselo al usuario.
+String describeError(Object error) => switch (error) {
+      FileSystemException() => 'No se pudo guardar el archivo',
+      SocketException() || http.ClientException() => 'Sin conexión a internet',
+      TimeoutException() => 'El servidor tarda demasiado en responder',
+      StreamRefusedException(isAgeGate: true) =>
+        'YouTube pide confirmar la edad',
+      StreamRefusedException(isBotCheck: true) =>
+        'YouTube pide iniciar sesión; prueba más tarde',
+      StreamRefusedException(:final reason) when reason.isNotEmpty => reason,
+      InnerTubeHttpException(:final status) =>
+        'YouTube respondió con el error $status',
+      _ => 'YouTube no dio una respuesta válida',
+    };

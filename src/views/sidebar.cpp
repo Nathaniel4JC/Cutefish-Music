@@ -1,0 +1,200 @@
+#include "views/sidebar.h"
+
+#include "ui/cell_layout.h"
+#include "ui/color_provider.h"
+#include "ui/painter.h"
+#include "ui/scroll_view.h"
+#include "ui/theme.h"
+#include "ui/window.h"
+
+using namespace cutefish::ui;
+
+namespace views {
+
+static constexpr double kRowHeight = 32;
+static constexpr double kRowSpacing = 2;
+static constexpr double kTitleHeight = 30;
+static constexpr double kInset = 8;
+
+class SideBarRow : public Clickable
+{
+public:
+    SideBarRow(const std::string& glyph, const std::string& text)
+        : m_icon(addChild<Icon>("rp-" + glyph, 18))
+        , m_label(addLabel(this))
+    {
+        m_label->setText(text);
+    }
+
+    void setSelected(bool selected)
+    {
+        if (m_selected == selected)
+            return;
+        m_selected = selected;
+        m_icon->setColor(selected ? std::optional<ColorRecipe>(ColorId::Highlight) : std::nullopt);
+        m_label->setColor(selected ? std::optional<ColorRecipe>(ColorId::Highlight) : std::nullopt);
+        requestPaint();
+    }
+
+protected:
+    void layout() override
+    {
+        m_icon->setGeometry({10, rounding::centeredStart(geometry().height, 18), 18, 18});
+        placeLabel(m_label, 38, 0, geometry().width - 38 - 8, geometry().height);
+    }
+
+    void paint(Painter& painter) override
+    {
+        const double alpha = m_pressed ? 0.1 : m_selected ? 0.07 : m_hovered ? 0.035 : 0;
+        if (alpha > 0)
+            painter.fillRoundedRect(localRect(), Theme::current().mediumRadius, textAlphaColor(alpha));
+    }
+
+private:
+    Icon* m_icon;
+    Label* m_label;
+    bool m_selected = false;
+};
+
+class SideBar::Content : public View
+{
+public:
+    explicit Content(SideBar* owner)
+        : m_owner(owner)
+        , m_libraryTitle(addTitle("Biblioteca"))
+        , m_onlineTitle(addTitle("YouTube"))
+        , m_playlistsTitle(addTitle("Listas"))
+        , m_add(addChild<IconButton>("add", 24, 14))
+    {
+        m_add->setName("new-playlist");
+        m_add->setToolTip("Nueva lista");
+        m_add->onClicked = [this] { m_owner->onNewPlaylist(); };
+        addRow("song", "Canciones", {Section::Songs});
+        addRow("album", "Álbumes", {Section::Albums});
+        addRow("artist", "Artistas", {Section::Artists});
+        addRow("genre", "Géneros", {Section::Genres});
+        addRow("recent", "Añadidas hace poco", {Section::Recent});
+        m_local = m_rows.size();
+        addRow("online", "Buscar", {Section::Online});
+        m_rows.back().view->setName("online");
+        addRow("cloud", "Guardadas", {Section::Saved});
+        addRow("downloaded", "Descargadas", {Section::Downloaded});
+        m_fixed = m_rows.size();
+    }
+
+    void setPlaylists(const std::vector<core::Playlist>& playlists)
+    {
+        while (m_rows.size() > m_fixed) {
+            takeChild(m_rows.back().view);
+            m_rows.pop_back();
+        }
+        for (const core::Playlist& playlist : playlists) {
+            addRow("playlist", playlist.name, {Section::Playlist, playlist.id});
+            m_rows.back().view->onMenu = [this, id = playlist.id](PointF position) { m_owner->onPlaylistMenu(id, position); };
+        }
+        requestLayout();
+    }
+
+    void setCurrent(const Destination& destination)
+    {
+        for (const Row& row : m_rows)
+            row.view->setSelected(row.destination == destination);
+    }
+
+    SizeF sizeHint() const override { return {0, place(false, 0)}; }
+
+protected:
+    void layout() override { place(true, geometry().width); }
+
+private:
+    struct Row
+    {
+        SideBarRow* view;
+        Destination destination;
+    };
+
+    Label* addTitle(const std::string& text)
+    {
+        Label* title = addLabel(this, 0, 600);
+        title->setText(text);
+        title->setColor(textAlpha(0.6));
+        return title;
+    }
+
+    void addRow(const std::string& glyph, const std::string& text, const Destination& destination)
+    {
+        auto* row = addChild<SideBarRow>(glyph, text);
+        row->onClicked = [this, destination] { m_owner->onSelected(destination); };
+        m_rows.push_back({row, destination});
+    }
+
+    double place(bool apply, double width) const
+    {
+        double y = 4;
+        const auto title = [&](Label* label) {
+            if (apply)
+                placeLabel(label, kInset + 10, y, width - 2 * kInset - 48, kTitleHeight);
+            y += kTitleHeight;
+        };
+        title(m_libraryTitle);
+        const auto rows = [&](size_t first, size_t last) {
+            for (size_t i = first; i < last; ++i) {
+                if (apply)
+                    m_rows[i].view->setGeometry({kInset, y, width - 2 * kInset, kRowHeight});
+                y += kRowHeight + kRowSpacing;
+            }
+        };
+        rows(0, m_local);
+        y += 12;
+        title(m_onlineTitle);
+        rows(m_local, m_fixed);
+        y += 12;
+        if (apply)
+            m_add->setGeometry({width - kInset - 28, y + rounding::centeredStart(kTitleHeight, 24), 24, 24});
+        title(m_playlistsTitle);
+        rows(m_fixed, m_rows.size());
+        return y + kInset;
+    }
+
+    SideBar* m_owner;
+    Label* m_libraryTitle;
+    Label* m_onlineTitle;
+    Label* m_playlistsTitle;
+    IconButton* m_add;
+    std::vector<Row> m_rows;
+    // Las filas de la biblioteca, y esas más las de YouTube.
+    size_t m_local = 0;
+    size_t m_fixed = 0;
+};
+
+SideBar::SideBar(double headerHeight)
+    : m_headerHeight(headerHeight)
+    , m_scroll(addChild<ScrollView>())
+    , m_content(m_scroll->setContent<Content>(this))
+{
+}
+
+void SideBar::setPlaylists(const std::vector<core::Playlist>& playlists)
+{
+    m_content->setPlaylists(playlists);
+}
+
+void SideBar::setCurrent(const Destination& destination)
+{
+    m_content->setCurrent(destination);
+}
+
+void SideBar::layout()
+{
+    m_scroll->setGeometry({0, m_headerHeight, geometry().width, std::max(0.0, geometry().height - m_headerHeight)});
+}
+
+void SideBar::paint(Painter& painter)
+{
+    // Translúcida sobre el desenfoque del compositor, como en Archivos.
+    painter.fillRect(localRect(), Theme::current().background.withAlpha(0.7));
+    const double line = 1 / painter.scale();
+    painter.fillRect({geometry().width - line, 0, line, geometry().height}, color(ColorId::HeaderSeparator));
+}
+
+} // namespace views

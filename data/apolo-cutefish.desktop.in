@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Apolo Cutefish
+Comment=Escucha tu música
+Exec=@CMAKE_INSTALL_FULL_BINDIR@/reproductor
+Icon=apolo-cutefish
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=Música;Canciones;Audio;Reproductor;
+StartupNotify=true

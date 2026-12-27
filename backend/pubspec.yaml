@@ -1,0 +1,12 @@
+name: apolo_backend
+description: Servicio de YouTube Music de Apolo Cutefish.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  crypto: ^3.0.6
+  http: ^1.6.0
+  xml: ^6.6.1
