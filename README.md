@@ -36,8 +36,29 @@ con el toolkit de Cutefish, y con el mismo servicio de YouTube en Dart.
 
 ## Instalar
 
-Todavía no hay un paquete: se compila en unos minutos. Está probado en Debian 13
-con Cutefish.
+Para Debian 13 con Cutefish, en computadoras de 64 bits (amd64). Descarga el
+`.deb` de la [última versión](https://github.com/RicardoSync/apolo-cutefish/releases/latest)
+e instálalo desde la carpeta donde quedó:
+
+```sh
+sudo apt install ./apolo-music-cutefish-0.1.0.deb
+```
+
+`apt` trae lo que falte. Aparece en el lanzador como **Apolo Cutefish**. Para
+quitarla: `sudo apt remove apolo-music-cutefish`; tu biblioteca y tus descargas
+se conservan.
+
+Si antes la compilaste en tu usuario, quita esa copia para que el lanzador abra
+la del paquete:
+
+```sh
+rm -r ~/.local/bin/reproductor ~/.local/libexec/apolo-cutefish \
+    ~/.local/share/reproductor/logos \
+    ~/.local/share/applications/apolo-cutefish.desktop \
+    ~/.local/share/icons/hicolor/scalable/apps/apolo-cutefish.svg
+```
+
+## Compilar
 
 **1. Dependencias.** `cutefish-toolkit` viene en el repositorio de Cutefish; si
 usas ese escritorio, ya lo tienes configurado.
@@ -138,8 +159,16 @@ Esta otra busca, reproduce y descarga de YouTube de verdad:
 ./build/reproductor-coretest internet build/apolo-backend
 ```
 
-Falta por hacer: páginas de álbum y artista de YouTube, inicio y radio,
-y un paquete para instalarla sin compilar.
+### Crear el instalador
+
+```sh
+packaging/compilar-deb.sh
+```
+
+Compila, pasa las pruebas y deja `build/apolo-music-cutefish-<versión>.deb`. La
+versión sale de `src/version.cpp`. Con `--sin-pruebas` va más rápido.
+
+Falta por hacer: páginas de álbum y artista de YouTube, inicio y radio.
 
 ## Créditos
 
