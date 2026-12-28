@@ -1,5 +1,7 @@
 #include "core/backend.h"
 
+#include "core/catalog.h"
+
 #include "base/event_loop.h"
 #include "base/process.h"
 
@@ -103,9 +105,8 @@ std::vector<TrackId> addOnlineTracks(Library& library, const json::Value& tracks
             track.artist += (track.artist.empty() ? "" : ", ") + artist["name"].toString();
         // El primero, para que un invitado no parta el álbum.
         track.albumArtist = value["artists"][0]["name"].toString();
-        // De menor a mayor.
-        if (const auto& covers = value["thumbs"].toArray(); !covers.empty())
-            track.coverUrl = covers.back()["url"].toString();
+        track.artistId = value["artists"][0]["id"].toString();
+        track.coverUrl = largestCover(value["thumbs"]);
         track.album = value["album"]["name"].toString();
         track.duration = value["duration"].toDouble();
         track.number = int(value["track_nr"].toInt());

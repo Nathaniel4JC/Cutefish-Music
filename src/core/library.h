@@ -31,6 +31,8 @@ struct Track
     // El identificador en YouTube; vacío en la música del disco. En las de
     // YouTube `path` es el archivo descargado, si lo hay.
     std::string videoId;
+    // El del artista principal en YouTube, si se supo en esta sesión.
+    std::string artistId;
     // De dónde se baja la carátula.
     std::string coverUrl;
     // Se quiere tener descargada.

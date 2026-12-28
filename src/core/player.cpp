@@ -1,6 +1,7 @@
 #include "core/player.h"
 
 #include <algorithm>
+#include <unordered_set>
 
 namespace core {
 
@@ -43,6 +44,7 @@ void Player::play(std::vector<TrackId> queue, size_t index)
 {
     if (index >= queue.size())
         return;
+    ++m_queueNumber;
     m_source = std::move(queue);
     m_queue = m_source;
     m_index = index;
@@ -72,6 +74,27 @@ void Player::playNext(const std::vector<TrackId>& tracks)
     // En la cola sin mezclar, también detrás de la que suena.
     const auto place = std::ranges::find(m_source, id);
     m_source.insert(place == m_source.end() ? place : place + 1, tracks.begin(), tracks.end());
+}
+
+void Player::append(const std::vector<TrackId>& tracks)
+{
+    if (!current())
+        return;
+    // Una guardada y la misma de la búsqueda tienen identificadores distintos.
+    std::unordered_set<TrackId> known;
+    for (TrackId id : m_source) {
+        if (const Track* track = m_library.track(id))
+            known.insert(track->id);
+    }
+    std::vector<TrackId> added;
+    for (TrackId id : tracks) {
+        if (const Track* track = m_library.track(id); track && known.insert(track->id).second)
+            added.push_back(id);
+    }
+    m_source.insert(m_source.end(), added.begin(), added.end());
+    if (m_shuffle)
+        std::ranges::shuffle(added, m_random);
+    m_queue.insert(m_queue.end(), added.begin(), added.end());
 }
 
 void Player::start()

@@ -49,14 +49,28 @@ public:
             (method == "suggest" ? suggests : lyrics).emplace_back(params[method == "suggest" ? "query" : "title"].toString(), std::move(answer));
             return;
         }
+        if (method == "artist" || method == "artistSongs" || method == "collection") {
+            catalog.push_back({method, std::move(params), std::move(answer)});
+            return;
+        }
         if (method != "search") {
             files.emplace_back(params["path"].toString(), std::move(answer));
             return;
         }
         queries.push_back(params["query"].toString());
+        kinds.push_back(params["kind"].toString());
         answers.push_back(std::move(answer));
     }
 
+    struct Call
+    {
+        std::string method;
+        cutefish::base::json::Value params;
+        Answer answer;
+    };
+    // Artistas, álbumes y playlists.
+    std::vector<Call> catalog;
+    std::vector<std::string> kinds;
     // Las carátulas y descargas pedidas.
     std::vector<std::pair<std::string, Answer>> files;
     std::vector<std::pair<std::string, Answer>> suggests;
@@ -428,6 +442,153 @@ int main(int argc, char** argv)
         check(!page->isVisible(), "abrir otra sección la cierra");
     }
 
+    // Artistas, álbumes y playlists de YouTube.
+    {
+        const auto json = [](const std::string& text) { return *cutefish::base::json::Value::parse(text); };
+        const auto song = [](const std::string& id, const std::string& title) {
+            return R"({"id":")" + id + R"(","title":")" + title
+                   + R"(","artists":[{"name":"Soda Stereo","id":"UCsoda"}],"album":{"name":"Signos"},"duration":200})";
+        };
+        const auto card = [](const std::string& kind, const std::string& id, const std::string& title) {
+            return R"({"kind":")" + kind + R"(","id":")" + id + R"(","title":")" + title + R"(","subtitle":"Texto"})";
+        };
+        const auto tracksOf = [&](const char* name) {
+            return static_cast<views::TrackTable*>(find(window.contentView(), name))->tracks();
+        };
+        const auto videos = [&](const std::vector<core::TrackId>& ids) {
+            std::string all;
+            for (core::TrackId track : ids)
+                all += library.track(track)->videoId + " ";
+            return all;
+        };
+        const auto visible = [&](const char* name) { return find(window.contentView(), name)->isVisible(); };
+        player.setShuffle(false);
+        while (player.repeat() != core::Repeat::Off)
+            player.cycleRepeat();
+        backend.catalog.clear();
+
+        // Una canción de la búsqueda sigue solo con su artista.
+        main.open({Section::Online});
+        main.setSearch("soda");
+        backend.answers.back()(json(R"({"tracks":[)" + song("s1", "Signos") + "," + song("s2", "Prófugos") + "]}"), {});
+        window.grab();
+        const PointF firstResult = online->mapToWindow({200, 28 + 4 + 22});
+        click(firstResult);
+        click(firstResult);
+        check(player.current()->videoId == "s1" && backend.catalog.size() == 1 && backend.catalog[0].method == "artistSongs"
+                      && backend.catalog[0].params["id"].toString() == "UCsoda",
+              "una de la búsqueda suena y pide las de su artista");
+        backend.catalog[0].answer(json(R"({"tracks":[)" + song("x", "SIGNOS") + "," + song("s1", "Signos") + "," + song("s3", "Final caja negra")
+                                       + "," + song("s4", "El rito") + "]}"), {});
+        player.next();
+        check(player.current()->videoId == "s3", "sigue con el artista, sin repetirla ni pasar a los resultados");
+        player.next();
+        player.next();
+        check(player.current()->videoId == "s4" && !player.isPlaying(), "y termina con él");
+        click(firstResult);
+        click(firstResult);
+        player.play({1, 2}, 0);
+        backend.catalog.back().answer(json(R"({"tracks":[)" + song("s3", "Final caja negra") + "]}"), {});
+        player.next();
+        player.next();
+        check(player.current()->id == 2, "si mientras tanto se puso otra cosa, no se le añaden");
+
+        // Los filtros.
+        const size_t asked = backend.queries.size();
+        click(at("online-filters", 0.375));
+        check(backend.queries.size() == asked + 1 && backend.queries.back() == "soda" && backend.kinds.back() == "album",
+              "el filtro de álbumes busca álbumes");
+        backend.answers.back()(json(R"({"cards":[)" + card("album", "MPREb_1", "Signos") + "," + card("album", "MPREb_2", "Doble vida") + "]}"), {});
+        capture("37-filtro-albumes");
+        check(visible("online-cards") && !visible("online-songs"), "y los muestra en cuadrícula");
+        click(at("online-filters", 0.625));
+        check(backend.kinds.back() == "artist", "el de artistas");
+        backend.answers.back()(json(R"({"cards":[)" + card("artist", "UCsoda", "Soda Stereo") + "]}"), {});
+        click(at("online-filters", 0.875));
+        check(backend.kinds.back() == "playlist", "el de playlists");
+        backend.answers.back()({}, "Sin conexión a internet");
+        capture("38-filtro-error");
+        click(at("online-filters", 0.125));
+        check(visible("online-songs") && backend.queries.size() == asked + 3, "volver a las canciones no busca otra vez");
+        click(at("online-filters", 0.875));
+        check(backend.queries.size() == asked + 4, "uno que falló se reintenta");
+        backend.answers.back()(json(R"({"cards":[)" + card("playlist", "VL1", "Lo mejor") + "]}"), {});
+
+        // El canal.
+        click(at("online-filters", 0.625));
+        backend.catalog.clear();
+        click(find(window.contentView(), "online-cards")->mapToWindow({90, 80}));
+        check(visible("artist") && backend.catalog.size() == 1 && backend.catalog[0].method == "artist", "un clic en el artista abre su canal");
+        capture("39-artista-cargando");
+        backend.catalog[0].answer(json(R"({"id":"UCsoda","name":"Soda Stereo","subscribers":"3 M","tracks":[)" + song("s1", "Signos")
+                                       + R"(],"albums":[)" + card("album", "MPREb_1", "Signos") + R"(],"playlists":[)"
+                                       + card("playlist", "VL1", "Lo mejor") + R"(],"similar":[)" + card("artist", "UCotro", "Virus") + "]}"), {});
+        check(videos(tracksOf("artist-songs")) == "s1 " && backend.catalog.size() == 2, "enseña las más escuchadas y pide las demás");
+        backend.catalog[1].answer(json(R"({"tracks":[)" + song("s1", "Signos") + "," + song("s4", "El rito") + "]}"), {});
+        capture("40-artista");
+        check(videos(tracksOf("artist-songs")) == "s1 s4 ", "que llegan después");
+        click(at("artist-play"));
+        player.next();
+        check(player.current()->videoId == "s4", "Reproducir pone sus temas");
+        click(at("artist-filters", 0.375));
+        check(visible("artist-cards"), "también se filtra por álbumes");
+        capture("41-artista-albumes");
+        click(find(window.contentView(), "artist-cards")->mapToWindow({90, 80}));
+        check(visible("collection") && backend.catalog.back().method == "collection" && backend.catalog.back().params["id"].toString() == "MPREb_1"
+                      && backend.catalog.back().params["kind"].toString() == "album",
+              "y se abre uno");
+        backend.catalog.back().answer(json(R"({"title":"Signos","subtitle":"Álbum • 1986","artists":[{"name":"Soda Stereo","id":"UCsoda"}],"tracks":[)"
+                                           + song("s1", "Signos") + "," + song("s2", "Prófugos") + "]}"), {});
+        capture("42-album-youtube");
+        check(videos(tracksOf("collection-songs")) == "s1 s2 ", "con sus canciones");
+        click(at("back"));
+        check(visible("artist") && visible("artist-cards"), "volver regresa al canal, en el mismo filtro");
+        click(at("artist-filters", 0.875));
+        click(find(window.contentView(), "artist-cards")->mapToWindow({90, 80}));
+        check(backend.catalog.back().params["id"].toString() == "UCotro", "un artista parecido abre el suyo");
+        const FakeBackend::Call late = backend.catalog.back();
+        TestInput::typeKey(window, key::Escape);
+        TestInput::typeKey(window, key::Escape);
+        window.grab();
+        check(visible("online-cards") && find(window.contentView(), "search")->isVisible(), "Escape vuelve hasta la búsqueda");
+        late.answer(json(R"({"id":"UCotro","name":"Virus","tracks":[]})"), {});
+        check(!visible("artist"), "lo que llega de una página cerrada no la abre");
+
+        // Desde la música del disco, por el nombre.
+        main.open({Section::Albums});
+        main.openAlbum(core::groupAlbums(library, library.allTracks()).front());
+        window.grab();
+        View* localAlbum = find(window.contentView(), "album");
+        click(find(localAlbum, "album-artist")->mapToWindow({10, 8}));
+        check(visible("artist") && backend.catalog.back().params["id"].toString().empty()
+                      && !backend.catalog.back().params["name"].toString().empty(),
+              "el artista de un álbum del disco también se abre");
+        backend.catalog.back().answer({}, "No se encontró en YouTube");
+        capture("43-artista-error");
+        click(at("back"));
+        check(localAlbum->isVisible(), "y se vuelve al álbum");
+        main.open({Section::Songs});
+        window.grab();
+        main.openCard({core::Card::Kind::Artist, "UCsoda", "Soda Stereo", {}, {}});
+        main.open({Section::Songs});
+        window.grab();
+        check(!visible("artist") && visible("songs"), "la barra lateral sale del canal");
+        main.open({Section::Online});
+        click(at("online-filters", 0.125));
+        main.open({Section::Songs});
+
+        // Con el modo aleatorio, lo añadido también suena y al quitarlo hay orden.
+        player.play({1, 2}, 0);
+        player.setShuffle(true);
+        player.append({2, 3, 4});
+        player.setShuffle(false);
+        std::vector<int> order;
+        for (int i = 0; i < 4; ++i, player.next())
+            order.push_back(player.current()->id);
+        check(order == std::vector {1, 2, 3, 4}, "añadir a la cola respeta el orden y no repite");
+        player.setRepeat(core::Repeat::All);
+    }
+
     // Una biblioteca vacía.
     {
         core::SampleLibrary none(false);
@@ -446,6 +607,18 @@ int main(int argc, char** argv)
         TestInput::typeKey(second.window(), key::Return);
         check(backend.queries.size() == before + 1 && backend.queries.back() == "eres",
               "sin música local también se puede buscar en YouTube");
+        // Aquí ningún aviso tapa el panel.
+        backend.answers.back()(*cutefish::base::json::Value::parse(
+                R"({"tracks":[{"id":"e","title":"Eres","artists":[{"name":"Café Tacvba","id":"UCcafe"}],"duration":269}]})"), {});
+        silent.play({-1}, 0);
+        second.window().grab();
+        View* link = find(second.window().contentView(), "player-artist");
+        TestInput::click(second.window(), link->mapToWindow({20, 8}));
+        check(find(second.window().contentView(), "artist")->isVisible() && backend.catalog.back().params["id"].toString() == "UCcafe",
+              "el nombre en el panel de abajo lleva al artista");
+        backend.catalog.back().answer(*cutefish::base::json::Value::parse(
+                R"({"id":"UCcafe","name":"Café Tacvba","tracks":[{"id":"e","title":"Eres","artists":[{"name":"Café Tacvba","id":"UCcafe"}]}]})"), {});
+        check(none.track(-1)->duration == 269, "una página sin duraciones no borra las que ya se sabían");
     }
 
     // Guardar y descargar de YouTube, con la biblioteca de verdad.

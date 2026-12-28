@@ -24,9 +24,18 @@ TrackId Library::addOnline(Track track)
 {
     const auto [place, isNew] = m_onlineIds.try_emplace(track.videoId, -TrackId(m_onlineIds.size()) - 1);
     track.id = place->second;
-    if (const auto before = m_online.find(track.id);
-        before != m_online.end() && track.cover.empty() && before->second.coverUrl == track.coverUrl)
-        track.cover = before->second.cover;
+    if (const auto found = m_online.find(track.id); found != m_online.end()) {
+        const Track& before = found->second;
+        if (track.cover.empty() && before.coverUrl == track.coverUrl)
+            track.cover = before.cover;
+        // Algunas páginas de YouTube no traen todos los datos.
+        if (track.duration <= 0)
+            track.duration = before.duration;
+        if (track.album.empty())
+            track.album = before.album;
+        if (track.artistId.empty())
+            track.artistId = before.artistId;
+    }
     m_online.insert_or_assign(track.id, std::move(track));
     return place->second;
 }

@@ -29,6 +29,10 @@ public:
 
     // Las pone detrás de la que suena; si no suena ninguna, empieza por ellas.
     void playNext(const std::vector<TrackId>& tracks);
+    // Las pone al final de la cola, sin las que ya están.
+    void append(const std::vector<TrackId>& tracks);
+    // Cambia cada vez que se reemplaza la cola.
+    int queueNumber() const { return m_queueNumber; }
 
     // Nada si no hay canción.
     const Track* current() const;
@@ -71,6 +75,7 @@ private:
     std::vector<TrackId> m_source;
     std::vector<TrackId> m_queue;
     size_t m_index = 0;
+    int m_queueNumber = 0;
     bool m_playing = false;
     double m_position = 0;
     double m_duration = 0;

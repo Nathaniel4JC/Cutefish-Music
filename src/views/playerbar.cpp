@@ -153,6 +153,7 @@ PlayerBar::PlayerBar(core::Player& player)
     , m_coverButton(addChild<CoverButton>())
     , m_title(addLabel(this, 13, 600))
     , m_subtitle(addLabel(this, 12))
+    , m_artistLink(addChild<LinkArea>())
     , m_elapsed(addLabel(this, 11))
     , m_remaining(addLabel(this, 11))
     , m_seek(addChild<SeekBar>())
@@ -170,6 +171,9 @@ PlayerBar::PlayerBar(core::Player& player)
     m_seek->setName("seek");
     m_coverButton->setName("cover");
     m_coverButton->setOpen(false);
+    m_artistLink->setName("player-artist");
+    m_artistLink->setToolTip("Ir al artista");
+    m_artistLink->onClicked = [this] { onArtist(); };
     m_coverButton->onClicked = [this] { onCover(); };
     m_previous->setToolTip("Anterior");
     m_next->setToolTip("Siguiente");
@@ -220,6 +224,7 @@ void PlayerBar::refresh()
     for (IconButton* button : {m_previous, m_play, m_next})
         button->setEnabled(track != nullptr);
     m_coverButton->setEnabled(track != nullptr);
+    m_artistLink->setVisible(track && !track->groupArtist().empty());
     m_play->setGlyph(m_player.isPlaying() ? "pause" : "play");
     m_play->setToolTip(m_player.isPlaying() ? "Pausar" : "Reproducir");
     m_shuffle->setChecked(m_player.shuffle());
@@ -236,7 +241,7 @@ void PlayerBar::refresh()
     if (track) {
         m_cover->setAlbum(track->groupArtist(), track->album, track->cover);
         m_title->setText(track->title);
-        m_subtitle->setText(track->artist + " — " + track->album);
+        m_subtitle->setText(track->artist + (track->album.empty() ? "" : " — " + track->album));
     } else {
         m_cover->setAlbum({}, {}, {});
         m_title->setText("Nada en reproducción");
@@ -285,6 +290,7 @@ void PlayerBar::layout()
     const double right = plate.right() - 12;
     placeLabel(m_title, left, plate.y + 6, right - left, 18);
     placeLabel(m_subtitle, left, plate.y + 23, right - left, 17);
+    m_artistLink->placeOver(m_subtitle, true);
     static constexpr double kTimeWidth = 48;
     const double timeY = plate.y + 41;
     placeLabel(m_elapsed, left, timeY, kTimeWidth, 16);

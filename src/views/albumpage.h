@@ -1,13 +1,10 @@
 #pragma once
 
-#include "views/widgets.h"
+#include "views/covergrid.h"
+#include "views/tracktable.h"
 
 #include <functional>
 #include <vector>
-
-namespace cutefish::ui {
-class ListView;
-}
 
 namespace core {
 class Player;
@@ -15,11 +12,8 @@ class Player;
 
 namespace views {
 
-class TrackTable;
-
-// Las carátulas en cuadrícula. Solo existen las filas a la vista, así que
-// aguanta bibliotecas grandes.
-class AlbumGrid : public cutefish::ui::View
+// Los álbumes de la biblioteca.
+class AlbumGrid : public CoverGrid
 {
 public:
     AlbumGrid();
@@ -30,29 +24,21 @@ public:
     std::function<void(const core::Album& album)> onOpened;
     std::function<void(const core::Album& album, cutefish::ui::PointF windowPosition)> onMenu;
 
-protected:
-    void layout() override;
-
 private:
-    class Tile;
-    class TileRow;
-
-    double tileWidth() const;
-
     std::vector<core::Album> m_albums;
-    size_t m_columns = 1;
-    cutefish::ui::ListView* m_list;
-    cutefish::ui::Label* m_empty;
 };
 
-// Un álbum abierto: carátula, datos y canciones.
+// Un álbum o una playlist abiertos: carátula, datos y canciones.
 class AlbumDetail : public cutefish::ui::View
 {
 public:
-    AlbumDetail(const core::Library& library, core::Player& player);
+    AlbumDetail(const core::Library& library, core::Player& player, std::vector<Column> columns);
 
     void setAlbum(const core::Album& album, bool keepPosition);
     TrackTable* table() const { return m_table; }
+
+    // Se pulsó el nombre del artista.
+    std::function<void()> onArtist;
 
 protected:
     void layout() override;
@@ -66,6 +52,7 @@ private:
     ActionButton* m_play;
     ActionButton* m_shuffle;
     TrackTable* m_table;
+    LinkArea* m_artistLink;
 };
 
 } // namespace views

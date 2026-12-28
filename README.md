@@ -16,7 +16,9 @@ canciones de YouTube, que puedes escuchar con internet o descargar.
 
 - **Tu música**: lee tus carpetas y la ordena por canciones, álbumes, artistas
   y géneros, con sus carátulas. Tus archivos nunca se modifican.
-- **YouTube**: busca, reproduce, guarda y descarga canciones, sin cuenta.
+- **YouTube**: busca canciones, álbumes, artistas y playlists; reproduce, guarda
+  y descarga, sin cuenta.
+- **Artistas**: entra a su canal y escucha solo sus temas.
 - **Letra**: sigue la música palabra por palabra sobre la carátula desenfocada.
 - **Listas**: mezclan canciones de tu disco y de YouTube.
 - **Lo de siempre**: aleatorio, repetir, cola, teclas multimedia, arrastrar y
@@ -41,7 +43,7 @@ Para Debian 13 con Cutefish, en computadoras de 64 bits (amd64). Descarga el
 e instálalo desde la carpeta donde quedó:
 
 ```sh
-sudo apt install ./apolo-music-cutefish-0.1.0.deb
+sudo apt install ./apolo-music-cutefish-0.2.0.deb
 ```
 
 `apt` trae lo que falte. Aparece en el lanzador como **Apolo Cutefish**. Para
@@ -100,6 +102,9 @@ Aparece en el lanzador como **Apolo Cutefish**. Para actualizarla, haz
 |----------------------------------------|-----------------------------------------------------------------|
 | Añadir música                          | El botón + de arriba, Ctrl+O, o arrastra carpetas a la ventana  |
 | Buscar en YouTube                      | «Buscar» en la barra lateral, o Ctrl+6; elige una sugerencia o pulsa Intro |
+| Buscar álbumes, artistas o playlists   | Los filtros debajo del buscador de YouTube                      |
+| Escuchar solo a un artista             | Doble clic en una canción de la búsqueda: al terminar siguen las suyas. En cualquier otra, clic derecho, «Reproducir solo a este artista» |
+| Entrar al canal de un artista          | Clic en su nombre en el panel de abajo, o clic derecho en una canción, «Ir al artista» |
 | Ver la letra                           | Clic en la carátula del panel de abajo, o Ctrl+L                |
 | Saltar a una parte de la canción       | Clic en esa línea de la letra                                   |
 | Guardar una canción de YouTube         | El botón + de su fila                                           |
@@ -168,7 +173,7 @@ packaging/compilar-deb.sh
 Compila, pasa las pruebas y deja `build/apolo-music-cutefish-<versión>.deb`. La
 versión sale de `src/version.cpp`. Con `--sin-pruebas` va más rápido.
 
-Falta por hacer: páginas de álbum y artista de YouTube, inicio y radio.
+Falta por hacer: inicio con recomendaciones y radio.
 
 ## Créditos
 

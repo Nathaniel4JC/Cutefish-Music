@@ -23,6 +23,7 @@ pkg_check_modules(TAGLIB REQUIRED IMPORTED_TARGET taglib>=2.0)
 # Modelos y lógica de reproducción. No depende de la interfaz.
 add_library(reproductor-core STATIC
     src/core/backend.cpp
+    src/core/catalog.cpp
     src/core/downloads.cpp
     src/core/library.cpp
     src/core/locallibrary.cpp
@@ -45,10 +46,12 @@ add_library(reproductor-ui STATIC
     src/views/aboutdialog.cpp
     src/views/albumpage.cpp
     src/views/browserpage.cpp
+    src/views/covergrid.cpp
     src/views/glyphs.cpp
     src/views/lyricspage.cpp
     src/views/mainwindow.cpp
     src/views/namedialog.cpp
+    src/views/onlinepages.cpp
     src/views/playerbar.cpp
     src/views/sidebar.cpp
     src/views/suggestionlist.cpp

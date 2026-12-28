@@ -3,7 +3,7 @@
 namespace version {
 
 // CMakeLists.txt lee de aquí la versión del proyecto.
-const char* const kVersion = "0.1.0";
+const char* const kVersion = "0.2.0";
 
 const char* const kName = "Apolo Cutefish";
 const char* const kDescription = "Reproductor de música para Cutefish";

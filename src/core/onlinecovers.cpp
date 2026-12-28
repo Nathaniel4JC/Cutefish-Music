@@ -50,6 +50,32 @@ void OnlineCovers::request(const std::vector<TrackId>& tracks)
             missing.push_back(url);
         }
     }
+    enqueue(std::move(missing));
+}
+
+void OnlineCovers::requestUrls(const std::vector<std::string>& urls)
+{
+    std::vector<std::string> missing;
+    for (auto url = urls.rbegin(); url != urls.rend(); ++url) {
+        if (url->empty() || m_active.contains(*url) || !find(*url).empty())
+            continue;
+        std::erase(missing, *url);
+        missing.push_back(*url);
+    }
+    enqueue(std::move(missing));
+}
+
+std::string OnlineCovers::find(const std::string& url) const
+{
+    if (url.empty())
+        return {};
+    const std::string path = pathFor(url);
+    std::error_code error;
+    return fs::exists(path, error) ? path : std::string();
+}
+
+void OnlineCovers::enqueue(std::vector<std::string> missing)
+{
     std::erase_if(m_waiting, [&](const std::string& url) { return std::ranges::find(missing, url) != missing.end(); });
     m_waiting.insert(m_waiting.end(), missing.begin(), missing.end());
     next();

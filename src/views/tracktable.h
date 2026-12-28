@@ -51,6 +51,9 @@ public:
     // Las filas elegidas, de arriba abajo.
     std::vector<core::TrackId> selectedTracks() const;
 
+    // Al reproducir una fila. Si no se ocupa (falso), suena la lista entera
+    // desde ella.
+    std::function<bool(core::TrackId track)> onPlay;
     // Al abrir el menú de las canciones elegidas, para completarlo.
     std::function<void(cutefish::ui::Menu& menu, const std::vector<core::TrackId>& tracks)> onMenu;
     // El botón de las canciones de YouTube, según cómo están: guardarla,

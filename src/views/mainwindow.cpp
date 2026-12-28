@@ -9,6 +9,7 @@
 #include "views/browserpage.h"
 #include "views/lyricspage.h"
 #include "views/namedialog.h"
+#include "views/onlinepages.h"
 #include "views/playerbar.h"
 #include "views/suggestionlist.h"
 #include "views/tracktable.h"
@@ -24,12 +25,14 @@
 #include "ui/keys.h"
 #include "ui/menu.h"
 #include "ui/painter.h"
+#include "ui/segmented_control.h"
 #include "ui/sidebar_divider.h"
 #include "ui/theme.h"
 #include "ui/toast.h"
 #include "ui/window_header.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 
@@ -234,18 +237,34 @@ public:
         , songs(pages->addChild<TrackTable>(library, player,
                                             std::vector<Column> {Column::Number, Column::Title, Column::Duration,
                                                                  Column::Artist, Column::Album, Column::Genre}))
-        , online(pages->addChild<TrackTable>(library, player,
-                                             std::vector<Column> {Column::Number, Column::Title, Column::Duration,
-                                                                  Column::Artist, Column::Album}))
+        , onlinePage(pages->addChild<FilteredPage>(library, player,
+                                                   std::vector<Column> {Column::Number, Column::Title, Column::Duration,
+                                                                        Column::Artist, Column::Album},
+                                                   std::vector<std::string> {"Canciones", "Álbumes", "Artistas", "Playlists"}))
+        , online(onlinePage->table())
         , albums(pages->addChild<AlbumGrid>())
-        , album(pages->addChild<AlbumDetail>(library, player))
+        , album(pages->addChild<AlbumDetail>(library, player,
+                                             std::vector<Column> {Column::Number, Column::Title, Column::Duration}))
+        , collection(pages->addChild<AlbumDetail>(library, player,
+                                                  std::vector<Column> {Column::Number, Column::Title, Column::Duration,
+                                                                       Column::Artist}))
+        , artist(pages->addChild<ArtistPage>(library, player))
         , artists(pages->addChild<BrowserPage>(library, player, BrowserPage::Field::Artist))
         , genres(pages->addChild<BrowserPage>(library, player, BrowserPage::Field::Genre))
         , empty(pages->addChild<EmptyPage>())
     {
         songs->setName("songs");
         online->setName("online-songs");
-        online->setShowsCovers(true);
+        onlinePage->filters()->setName("online-filters");
+        onlinePage->grid()->setName("online-cards");
+        album->table()->setShowsTrackNumbers(true);
+        collection->setName("collection");
+        collection->table()->setName("collection-songs");
+        collection->table()->setShowsCovers(true);
+        artist->setName("artist");
+        artist->content()->filters()->setName("artist-filters");
+        artist->content()->table()->setName("artist-songs");
+        artist->content()->grid()->setName("artist-cards");
         albums->setName("albums");
         album->setName("album");
         empty->setName("empty");
@@ -285,21 +304,50 @@ public:
     SuggestionShield* shield;
     SuggestionList* suggestions;
     TrackTable* songs;
+    FilteredPage* onlinePage;
     TrackTable* online;
     AlbumGrid* albums;
     AlbumDetail* album;
+    AlbumDetail* collection;
+    ArtistPage* artist;
     BrowserPage* artists;
     BrowserPage* genres;
     EmptyPage* empty;
     Destination destination;
     // El álbum abierto.
-    std::string albumTitle;
-    std::string albumArtist;
-    // La búsqueda en YouTube, que se conserva al cambiar de sección.
+    core::Album openedAlbum;
+    // La búsqueda en YouTube, que se conserva al cambiar de sección, con lo
+    // que hay en cada filtro.
+    struct Results
+    {
+        bool requested = false;
+        bool searching = false;
+        std::string error;
+        std::vector<core::TrackId> tracks;
+        std::vector<core::Card> cards;
+    };
     std::string onlineQuery;
-    std::vector<core::TrackId> onlineTracks;
-    std::string onlineError;
-    bool onlineSearching = false;
+    std::array<Results, 4> results;
+    int filter = 0;
+    // Lo abierto sobre la página del destino: un artista, un álbum suyo…
+    struct Place
+    {
+        int id = 0;
+        core::Card card;
+        bool loading = true;
+        // Un artista cuyos discos aún se están leyendo.
+        bool collecting = false;
+        std::string error;
+        std::vector<core::TrackId> tracks;
+        // De un álbum.
+        core::Card artist;
+        // De un artista: álbumes, playlists y parecidos.
+        std::array<std::vector<core::Card>, 3> cards;
+        int filter = 0;
+    };
+    std::vector<Place> places;
+    // Debajo de ellas está abierto un álbum de la biblioteca.
+    bool placesOverAlbum = false;
     double sidebarWidth = SideBar::kDefaultWidth;
 
     // Se ven con carátulas y tienen algo que decir aunque no haya música.
@@ -346,20 +394,79 @@ public:
         return playlist ? playlist->name : std::string();
     }
 
+    std::vector<CoverGrid::Item> cardItems(const std::vector<core::Card>& cards) const
+    {
+        std::vector<CoverGrid::Item> items;
+        items.reserve(cards.size());
+        for (const core::Card& card : cards)
+            items.push_back({card.title, card.subtitle, m_owner->m_covers.find(card.coverUrl),
+                             card.kind == core::Card::Kind::Artist});
+        return items;
+    }
+
     void fillOnline(bool keepPosition)
     {
+        const Results& found = results[size_t(filter)];
         row->back->setVisible(false);
         row->search->setVisible(true);
         row->title->setText(titleText());
-        row->summary->setText(onlineSearching        ? "Buscando…"
-                              : onlineTracks.empty() ? std::string()
-                                                     : core::formatSummary(m_owner->m_library, onlineTracks));
-        online->setEmptyText(onlineSearching          ? "Buscando…"
-                             : !onlineError.empty()   ? onlineError
-                             : onlineQuery.empty()    ? "Escribe arriba una canción o un artista"
-                                                      : "Sin resultados para «" + onlineQuery + "»");
-        online->setTracks(onlineTracks, keepPosition);
-        showPage(online);
+        row->summary->setText(found.searching        ? "Buscando…"
+                              : found.tracks.empty() ? std::string()
+                                                     : core::formatSummary(m_owner->m_library, found.tracks));
+        const std::string text = found.searching        ? "Buscando…"
+                                 : !found.error.empty() ? found.error
+                                 : onlineQuery.empty()  ? "Escribe arriba una canción o un artista"
+                                                        : "Sin resultados para «" + onlineQuery + "»";
+        onlinePage->setFiltersVisible(!onlineQuery.empty());
+        onlinePage->setFilter(filter);
+        if (filter == 0)
+            onlinePage->showTracks(found.tracks, text, keepPosition);
+        else
+            onlinePage->showCards(cardItems(found.cards), text, keepPosition);
+        showPage(onlinePage);
+        row->requestLayout();
+    }
+
+    // La última de `places`.
+    void fillPlace(bool keepPosition)
+    {
+        const Place& place = places.back();
+        const core::Card& card = place.card;
+        const std::string cover = m_owner->m_covers.find(card.coverUrl);
+        const std::string waiting = place.loading ? "Cargando…" : place.error;
+        row->back->setVisible(true);
+        row->search->setVisible(false);
+        row->summary->setText({});
+        if (card.kind == core::Card::Kind::Artist) {
+            row->title->setText("Artista");
+            if (place.collecting)
+                row->summary->setText("Reuniendo sus discos…");
+            else if (!place.tracks.empty())
+                row->summary->setText(core::formatSummary(m_owner->m_library, place.tracks));
+            artist->setArtist(card.title, card.subtitle, cover);
+            artist->setPlayable(!place.tracks.empty());
+            FilteredPage* content = artist->content();
+            content->setFilter(place.filter);
+            static constexpr const char* kEmpty[] = {"No hay canciones", "No hay álbumes", "No hay playlists",
+                                                     "No hay artistas parecidos"};
+            const std::string text = waiting.empty() ? kEmpty[place.filter] : waiting;
+            if (place.filter == 0)
+                content->showTracks(place.tracks, text, keepPosition);
+            else
+                content->showCards(cardItems(place.cards[size_t(place.filter) - 1]), text, keepPosition);
+            showPage(artist);
+        } else {
+            row->title->setText(card.kind == core::Card::Kind::Album ? "Álbum" : "Playlist");
+            core::Album shown;
+            shown.title = card.title;
+            shown.artist = place.artist.title;
+            shown.genre = card.subtitle;
+            shown.cover = cover;
+            shown.tracks = place.tracks;
+            collection->table()->setEmptyText(waiting.empty() ? "No hay canciones" : waiting);
+            collection->setAlbum(shown, keepPosition);
+            showPage(collection);
+        }
         row->requestLayout();
     }
 
@@ -405,12 +512,14 @@ public:
             break;
         case Section::Saved:
         case Section::Downloaded:
-            online->setEmptyText(!query.empty() ? "Sin resultados para «" + query + "»"
-                                 : destination.section == Section::Saved
-                                         ? "Busca una canción en YouTube y pulsa + para guardarla aquí"
-                                         : "Pulsa la nube de una canción guardada para tenerla sin conexión");
-            online->setTracks(tracks, keepPosition);
-            showPage(online);
+            onlinePage->setFiltersVisible(false);
+            onlinePage->showTracks(tracks,
+                                   !query.empty() ? "Sin resultados para «" + query + "»"
+                                   : destination.section == Section::Saved
+                                           ? "Busca una canción en YouTube y pulsa + para guardarla aquí"
+                                           : "Pulsa la nube de una canción guardada para tenerla sin conexión",
+                                   keepPosition);
+            showPage(onlinePage);
             break;
         default:
             songs->setEmptyText(!query.empty()          ? "Sin resultados para «" + query + "»"
@@ -476,7 +585,7 @@ MainWindow::MainWindow(core::Library& library, core::Player& player, core::Backe
     m_root->sidebar->setPlaylists(library.playlists());
     m_root->sidebar->onSelected = [this](const Destination& destination) { open(destination); };
     m_root->albums->onOpened = [this](const core::Album& album) { openAlbum(album); };
-    m_root->row->back->onClicked = [this] { open(m_root->destination); };
+    m_root->row->back->onClicked = [this] { back(); };
     m_root->row->search->onTextChanged = [this] {
         if (m_root->destination.section != Section::Online)
             m_root->fill();
@@ -493,7 +602,7 @@ MainWindow::MainWindow(core::Library& library, core::Player& player, core::Backe
             return;
         hideSuggestions();
         // La misma solo se repite si falló.
-        if (m_root->row->search->text() != m_root->onlineQuery || !m_root->onlineError.empty())
+        if (m_root->row->search->text() != m_root->onlineQuery || !m_root->results[size_t(m_root->filter)].error.empty())
             searchOnline();
     };
     m_root->suggestions->onChosen = [this](const std::string& text) { setSearch(text); };
@@ -520,6 +629,35 @@ MainWindow::MainWindow(core::Library& library, core::Player& player, core::Backe
         table->onStateClicked = [this](core::TrackId track) { stateClicked(track); };
         table->onDelete = [this](const Tracks& tracks) { removeTracks(tracks); };
     }
+
+    // De la búsqueda, una canción sigue con su artista y no con los resultados.
+    m_root->online->onPlay = [this](core::TrackId track) {
+        if (m_root->destination.section != Section::Online)
+            return false;
+        playArtistOf(track);
+        return true;
+    };
+    m_root->onlinePage->onFilter = [this](int index) {
+        m_root->filter = index;
+        requestResults();
+    };
+    m_root->onlinePage->grid()->onOpened = [this](size_t index) {
+        openCard(core::Card(m_root->results[size_t(m_root->filter)].cards.at(index)));
+    };
+    m_root->artist->content()->onFilter = [this](int index) {
+        m_root->places.back().filter = index;
+        m_root->fillPlace(false);
+        requestCovers();
+    };
+    m_root->artist->content()->grid()->onOpened = [this](size_t index) {
+        const Root::Place& place = m_root->places.back();
+        openCard(core::Card(place.cards.at(size_t(place.filter) - 1).at(index)));
+    };
+    m_root->artist->onPlay = [this] { m_player.play(m_root->places.back().tracks, 0); };
+    m_root->artist->onShuffle = [this] { m_player.playShuffled(m_root->places.back().tracks); };
+    m_root->collection->onArtist = [this] { openCard(core::Card(m_root->places.back().artist)); };
+    m_root->album->onArtist = [this] { openArtistOf(m_root->openedAlbum.tracks.front()); };
+    m_root->bar->onArtist = [this] { openArtistOf(m_player.current()->id); };
 
     m_window.onActiveChanged = [this] { updateBackground(); };
     updateBackground();
@@ -553,6 +691,7 @@ MainWindow::~MainWindow()
 void MainWindow::open(const Destination& destination)
 {
     m_root->lyrics->close();
+    m_root->places.clear();
     const bool sameDestination = destination == m_root->destination;
     m_root->destination = destination;
     m_root->sidebar->setCurrent(destination);
@@ -572,8 +711,7 @@ void MainWindow::open(const Destination& destination)
 
 void MainWindow::openAlbum(const core::Album& album)
 {
-    m_root->albumTitle = album.title;
-    m_root->albumArtist = album.artist;
+    m_root->openedAlbum = album;
     m_root->album->setAlbum(album, false);
     m_root->row->back->setVisible(true);
     m_root->row->search->setVisible(false);
@@ -595,25 +733,211 @@ void MainWindow::setSearch(const std::string& text)
 void MainWindow::searchOnline()
 {
     hideSuggestions();
-    const int request = ++m_searchRequest;
+    ++m_searchRequest;
     m_root->onlineQuery = m_root->row->search->text();
-    m_root->onlineTracks.clear();
-    m_root->onlineError.clear();
-    m_root->onlineSearching = m_root->onlineQuery.find_first_not_of(' ') != std::string::npos;
+    if (m_root->onlineQuery.find_first_not_of(' ') == std::string::npos)
+        m_root->onlineQuery.clear();
+    m_root->results.fill({});
+    requestResults();
+}
+
+void MainWindow::requestResults()
+{
+    const int filter = m_root->filter;
+    Root::Results& results = m_root->results[size_t(filter)];
+    if (results.requested && results.error.empty()) {
+        m_root->fillOnline(false);
+        requestCovers();
+        return;
+    }
+    results = {};
+    results.requested = results.searching = !m_root->onlineQuery.empty();
     m_root->fillOnline(false);
-    if (!m_root->onlineSearching)
+    if (!results.searching)
         return;
     using cutefish::base::json::Value;
-    m_backend.call("search", Value::object({{"query", m_root->onlineQuery}}),
-                   [this, request, alive = std::weak_ptr(m_alive)](const Value& result, const std::string& error) {
+    Value params = Value::object({{"query", m_root->onlineQuery}});
+    static constexpr core::Card::Kind kKinds[] = {core::Card::Kind::Album, core::Card::Kind::Artist, core::Card::Kind::Playlist};
+    if (filter > 0)
+        params.insert("kind", core::kindName(kKinds[filter - 1]));
+    m_backend.call("search", std::move(params),
+                   [this, filter, request = m_searchRequest, alive = std::weak_ptr(m_alive)](const Value& result,
+                                                                                            const std::string& error) {
                        if (alive.expired() || request != m_searchRequest)
                            return;
-                       m_root->onlineSearching = false;
-                       m_root->onlineError = error;
-                       m_root->onlineTracks = core::addOnlineTracks(m_library, result["tracks"]);
-                       m_covers.request(m_root->onlineTracks);
-                       if (m_root->destination.section == Section::Online)
-                           m_root->fillOnline(false);
+                       Root::Results& results = m_root->results[size_t(filter)];
+                       results.searching = false;
+                       results.error = error;
+                       results.tracks = core::addOnlineTracks(m_library, result["tracks"]);
+                       results.cards = core::readCards(result["cards"]);
+                       m_covers.request(results.tracks);
+                       if (m_root->destination.section != Section::Online || !m_root->places.empty() || filter != m_root->filter)
+                           return;
+                       m_root->fillOnline(false);
+                       requestCovers();
+                   });
+}
+
+void MainWindow::requestCovers()
+{
+    std::vector<std::string> urls;
+    const auto add = [&urls](const std::vector<core::Card>& cards) {
+        for (const core::Card& card : cards)
+            urls.push_back(card.coverUrl);
+    };
+    if (!m_root->places.empty()) {
+        const Root::Place& place = m_root->places.back();
+        urls.push_back(place.card.coverUrl);
+        if (place.filter > 0)
+            add(place.cards[size_t(place.filter) - 1]);
+    } else if (m_root->destination.section == Section::Online) {
+        add(m_root->results[size_t(m_root->filter)].cards);
+    }
+    m_covers.requestUrls(urls);
+}
+
+void MainWindow::openCard(const core::Card& card)
+{
+    m_root->lyrics->close();
+    hideSuggestions();
+    if (!m_root->places.empty()) {
+        // Ya se está viendo.
+        const core::Card& open = m_root->places.back().card;
+        if (open.kind == card.kind && (card.id.empty() || open.id.empty() ? open.title == card.title : open.id == card.id))
+            return;
+    } else {
+        m_root->placesOverAlbum = m_root->isAlbumOpen();
+    }
+    Root::Place place;
+    place.id = ++m_lastPlace;
+    place.card = card;
+    m_root->places.push_back(std::move(place));
+    m_root->fillPlace(false);
+    requestCovers();
+    loadPlace();
+}
+
+void MainWindow::loadPlace()
+{
+    using cutefish::base::json::Value;
+    const Root::Place& place = m_root->places.back();
+    const bool artist = place.card.kind == core::Card::Kind::Artist;
+    m_backend.call(artist ? "artist" : "collection",
+                   artist ? core::artistParams(place.card)
+                          : Value::object({{"id", place.card.id}, {"kind", core::kindName(place.card.kind)}}),
+                   [this, id = place.id, alive = std::weak_ptr(m_alive)](const Value& result, const std::string& error) {
+                       if (!alive.expired())
+                           placeLoaded(id, result, error);
+                   });
+}
+
+void MainWindow::placeLoaded(int id, const cutefish::base::json::Value& result, const std::string& error)
+{
+    using cutefish::base::json::Value;
+    const auto found = std::ranges::find(m_root->places, id, &Root::Place::id);
+    if (found == m_root->places.end())
+        return;
+    Root::Place& place = *found;
+    core::Card& card = place.card;
+    place.loading = false;
+    place.error = error;
+    if (error.empty()) {
+        place.tracks = core::addOnlineTracks(m_library, result["tracks"]);
+        m_covers.request(place.tracks);
+        if (const std::string cover = core::largestCover(result["thumbs"]); card.coverUrl.empty())
+            card.coverUrl = cover;
+        if (card.kind == core::Card::Kind::Artist) {
+            card.id = result["id"].toString();
+            if (const std::string name = result["name"].toString(); !name.empty())
+                card.title = name;
+            const std::string subscribers = result["subscribers"].toString();
+            card.subtitle = subscribers.empty() ? std::string() : subscribers + " suscriptores";
+            place.cards = {core::readCards(result["albums"]), core::readCards(result["playlists"]),
+                           core::readCards(result["similar"])};
+            // El canal solo enseña unas pocas; el resto está en sus discos.
+            place.collecting = true;
+            m_backend.call("artistSongs", core::artistParams(card),
+                           [this, id, alive = std::weak_ptr(m_alive)](const Value& songs, const std::string& failure) {
+                               if (alive.expired())
+                                   return;
+                               const auto open = std::ranges::find(m_root->places, id, &Root::Place::id);
+                               if (open == m_root->places.end())
+                                   return;
+                               open->collecting = false;
+                               if (failure.empty()) {
+                                   open->tracks = core::addOnlineTracks(m_library, songs["tracks"]);
+                                   m_covers.request(open->tracks);
+                               }
+                               if (m_root->places.back().id == id)
+                                   m_root->fillPlace(true);
+                           });
+        } else {
+            if (const std::string subtitle = result["subtitle"].toString(); !subtitle.empty())
+                card.subtitle = subtitle;
+            const Value& artist = result["artists"][0];
+            place.artist = {core::Card::Kind::Artist, artist["id"].toString(), artist["name"].toString(), {}, {}};
+        }
+    }
+    if (m_root->places.back().id != id)
+        return;
+    m_root->fillPlace(true);
+    requestCovers();
+}
+
+void MainWindow::back()
+{
+    if (m_root->places.empty()) {
+        open(m_root->destination);
+        return;
+    }
+    m_root->places.pop_back();
+    if (!m_root->places.empty()) {
+        m_root->fillPlace(false);
+        requestCovers();
+    } else if (m_root->placesOverAlbum) {
+        openAlbum(core::Album(m_root->openedAlbum));
+        // Mientras tanto pudo cambiar.
+        libraryChanged();
+    } else {
+        m_root->fill();
+        requestCovers();
+    }
+}
+
+void MainWindow::openArtistOf(core::TrackId id)
+{
+    const core::Track* track = m_library.track(id);
+    if (track && !track->groupArtist().empty())
+        openCard(core::artistOf(*track));
+}
+
+void MainWindow::playArtistOf(core::TrackId id)
+{
+    using cutefish::base::json::Value;
+    const core::Track* track = m_library.track(id);
+    if (!track)
+        return;
+    const core::Card artist = core::artistOf(*track);
+    const std::string title = core::foldText(track->title);
+    m_player.play({id}, 0);
+    if (artist.title.empty())
+        return;
+    m_backend.call("artistSongs", core::artistParams(artist),
+                   [this, title, queue = m_player.queueNumber(), alive = std::weak_ptr(m_alive)](const Value& result,
+                                                                                               const std::string& error) {
+                       if (alive.expired() || queue != m_player.queueNumber())
+                           return;
+                       if (!error.empty()) {
+                           m_toast->show("Solo sonará esta canción. " + error);
+                           return;
+                       }
+                       Tracks tracks = core::addOnlineTracks(m_library, result["tracks"]);
+                       // La misma, de otro disco.
+                       std::erase_if(tracks, [&](core::TrackId other) {
+                           return core::foldText(m_library.track(other)->title) == title;
+                       });
+                       m_covers.request(tracks);
+                       m_player.append(tracks);
                    });
 }
 
@@ -681,7 +1005,8 @@ void MainWindow::lyricsToggled()
 
 std::vector<TrackTable*> MainWindow::tables() const
 {
-    return {m_root->songs, m_root->online, m_root->album->table(), m_root->artists->table(), m_root->genres->table()};
+    return {m_root->songs, m_root->online, m_root->album->table(), m_root->artists->table(), m_root->genres->table(),
+            m_root->collection->table(), m_root->artist->content()->table()};
 }
 
 void MainWindow::libraryChanged()
@@ -693,9 +1018,14 @@ void MainWindow::libraryChanged()
         return;
     }
     m_root->sidebar->setCurrent(destination);
+    if (!m_root->places.empty()) {
+        m_root->fillPlace(true);
+        return;
+    }
     if (m_root->isAlbumOpen()) {
         for (const core::Album& album : core::groupAlbums(m_library, m_library.allTracks())) {
-            if (album.title == m_root->albumTitle && album.artist == m_root->albumArtist) {
+            if (album.title == m_root->openedAlbum.title && album.artist == m_root->openedAlbum.artist) {
+                m_root->openedAlbum = album;
                 m_root->album->setAlbum(album, true);
                 return;
             }
@@ -711,7 +1041,8 @@ static std::string countText(size_t count, const char* one, const char* many)
 
 void MainWindow::refreshCovers()
 {
-    if (m_root->destination.section == Section::Albums) {
+    if (!m_root->places.empty() || m_root->destination.section == Section::Albums
+        || (m_root->destination.section == Section::Online && m_root->filter > 0)) {
         libraryChanged();
         return;
     }
@@ -887,6 +1218,11 @@ void MainWindow::showPlaylistMenu(core::PlaylistId id, PointF position)
 void MainWindow::addTrackItems(Menu& menu, const Tracks& tracks)
 {
     menu.addItem("Reproducir a continuación", [this, tracks] { m_player.playNext(tracks); });
+    if (const core::Track* track = tracks.size() == 1 ? m_library.track(tracks[0]) : nullptr;
+        track && !track->groupArtist().empty()) {
+        menu.addItem("Reproducir solo a este artista", [this, id = tracks[0]] { playArtistOf(id); });
+        menu.addItem("Ir al artista", [this, id = tracks[0]] { openArtistOf(id); });
+    }
     menu.addSeparator();
     addOnlineItems(menu, tracks);
     Menu* lists = menu.addSubmenu("Añadir a la lista");
@@ -895,7 +1231,7 @@ void MainWindow::addTrackItems(Menu& menu, const Tracks& tracks)
         lists->addSeparator();
     for (const core::Playlist& playlist : m_library.playlists())
         lists->addItem(playlist.name, [this, tracks, id = playlist.id] { addToPlaylist(id, tracks); });
-    if (m_root->destination.section == Section::Playlist)
+    if (m_root->destination.section == Section::Playlist && m_root->places.empty())
         menu.addItem("Quitar de esta lista", [this, tracks] { removeTracks(tracks); });
     Tracks saved = tracks;
     std::erase_if(saved, [this](core::TrackId id) { return !m_library.track(id) || !m_library.track(id)->isSaved(); });
@@ -918,7 +1254,7 @@ void MainWindow::showTracksMenu(const Tracks& tracks, PointF position)
 
 void MainWindow::removeTracks(const Tracks& tracks)
 {
-    if (m_root->destination.section == Section::Online)
+    if (m_root->destination.section == Section::Online || !m_root->places.empty())
         return;
     if (m_root->destination.section == Section::Playlist)
         m_library.removeFromPlaylist(m_root->destination.playlist, tracks);
@@ -1024,8 +1360,8 @@ void MainWindow::addShortcuts()
     m_window.addShortcut(NoModifier, key::Escape, [this] {
         if (m_root->lyrics->isOpen())
             m_root->lyrics->close();
-        else if (m_root->isAlbumOpen())
-            open(m_root->destination);
+        else if (!m_root->places.empty() || m_root->isAlbumOpen())
+            back();
         else if (!m_root->row->search->text().empty())
             setSearch({});
     });

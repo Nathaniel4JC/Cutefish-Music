@@ -85,6 +85,25 @@ void Clickable::enabledChanged()
     requestPaint();
 }
 
+LinkArea::LinkArea()
+{
+    setCursorShape(CursorShape::Pointer);
+}
+
+void LinkArea::placeOver(const Label* label, bool centered)
+{
+    const RectF area = label->geometry();
+    const double width = std::min(area.width, std::ceil(label->sizeHint().width));
+    const double x = area.x + (centered ? std::floor((area.width - width) / 2) : 0);
+    setGeometry({x - 5, area.y - 1, width + 10, area.height + 2});
+}
+
+void LinkArea::paint(Painter& painter)
+{
+    if (isEnabled() && (m_hovered || m_pressed))
+        painter.fillRoundedRect(localRect(), 5, textAlphaColor(m_pressed ? 0.14 : 0.08));
+}
+
 IconButton::IconButton(const std::string& glyph, double size, double iconSize)
     : m_icon(addChild<Icon>("rp-" + glyph, iconSize))
     , m_size(size)
@@ -170,6 +189,15 @@ CoverView::CoverView(double radius)
         requestPaint();
     };
     m_note->setColor(textAlpha(0.35));
+}
+
+void CoverView::setRadius(double radius)
+{
+    if (radius == m_radius)
+        return;
+    m_radius = radius;
+    m_image->setCornerRadius(radius);
+    requestPaint();
 }
 
 static Color fromHue(double hue, double saturation, double value)

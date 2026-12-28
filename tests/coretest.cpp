@@ -3,6 +3,7 @@
 //   reproductor-coretest biblioteca|guardadas|sonido|youtube
 //   reproductor-coretest internet build/apolo-backend
 #include "core/backend.h"
+#include "core/catalog.h"
 #include "core/downloads.h"
 #include "core/locallibrary.h"
 #include "core/lyrics.h"
@@ -651,6 +652,22 @@ static void testInternet(const std::string& program)
                  });
     check(waitFor(loop, [&] { return found.size() > 1; }, 15s), "encuentra canciones");
     check(waitFor(loop, [&] { return !suggested.empty(); }, 10s) && suggested[0].starts_with("soda ste"), "sugiere cómo terminar lo escrito");
+    std::vector<core::TrackId> byArtist;
+    std::vector<core::Card> albums;
+    std::string failure;
+    const auto artist = cutefish::base::json::Value::object({{"name", "soda stéreo"}});
+    backend.call("artistSongs", artist, [&](const cutefish::base::json::Value& result, const std::string&) {
+        byArtist = core::addOnlineTracks(library, result["tracks"]);
+    });
+    backend.call("artist", artist, [&](const cutefish::base::json::Value& result, const std::string&) {
+        albums = core::readCards(result["albums"]);
+    });
+    backend.call("artist", cutefish::base::json::Value::object({{"name", "zzqq no existe 991"}}),
+                 [&](const cutefish::base::json::Value&, const std::string& error) { failure = error; });
+    check(waitFor(loop, [&] { return byArtist.size() > 20 && !albums.empty(); }, 25s), "el canal de un artista, con sus discos");
+    check(std::ranges::all_of(byArtist, [&](core::TrackId id) { return library.track(id)->artist.find("Soda Stereo") != std::string::npos; }),
+          "solo con canciones suyas");
+    check(waitFor(loop, [&] { return !failure.empty(); }, 10s) && failure.starts_with("No se encontró"), "avisa si no existe");
     core::Track song;
     song.title = "De Música Ligera";
     song.artist = "Soda Stereo";

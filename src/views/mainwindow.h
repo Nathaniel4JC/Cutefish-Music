@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/catalog.h"
 #include "core/downloads.h"
 #include "views/sidebar.h"
 
@@ -39,6 +40,8 @@ public:
     void show() { m_window.show(); }
     void open(const Destination& destination);
     void openAlbum(const core::Album& album);
+    // Un álbum, artista o playlist de YouTube, sobre la página de ahora.
+    void openCard(const core::Card& card);
     void setSearch(const std::string& text);
     void showAbout();
 
@@ -48,6 +51,18 @@ private:
 
     // Lo escrito en el buscador, en la sección de YouTube.
     void searchOnline();
+    // Lo del filtro elegido, si no se pidió ya para esta búsqueda.
+    void requestResults();
+    // Las carátulas de las tarjetas a la vista.
+    void requestCovers();
+    // Pide lo que muestra la página abierta con openCard.
+    void loadPlace();
+    void placeLoaded(int place, const cutefish::base::json::Value& result, const std::string& error);
+    void openArtistOf(core::TrackId track);
+    // Esta canción y después solo las de su artista.
+    void playArtistOf(core::TrackId track);
+    // De la página abierta a la anterior.
+    void back();
     // Las formas de terminar lo que se escribe para YouTube.
     void suggest();
     void hideSuggestions();
@@ -110,6 +125,7 @@ private:
     // Las respuestas a búsquedas anteriores no cuentan.
     int m_searchRequest = 0;
     int m_suggestRequest = 0;
+    int m_lastPlace = 0;
     std::shared_ptr<char> m_alive = std::make_shared<char>();
     cutefish::base::Subscription m_libraryChanged;
     cutefish::base::Subscription m_playerChanged;

@@ -21,11 +21,17 @@ public:
 
     // Las que falten de estas canciones, antes que lo ya pedido.
     void request(const std::vector<TrackId>& tracks);
+    // Las de estas direcciones, para lo que no es una canción. La primera sale
+    // antes.
+    void requestUrls(const std::vector<std::string>& urls);
+    // El archivo de esta dirección; vacío si aún no se bajó.
+    std::string find(const std::string& url) const;
     // Las que falten de la biblioteca. También borra las que hace tiempo se
     // bajaron para una búsqueda y nadie guardó.
     void refresh();
 
 private:
+    void enqueue(std::vector<std::string> missing);
     void next();
     std::string pathFor(const std::string& url) const;
 

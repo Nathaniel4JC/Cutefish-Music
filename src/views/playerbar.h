@@ -63,6 +63,8 @@ public:
 
     // Se pulsó la carátula.
     std::function<void()> onCover;
+    // Se pulsó el artista.
+    std::function<void()> onArtist;
 
 protected:
     void layout() override;
@@ -83,6 +85,7 @@ private:
     CoverButton* m_coverButton;
     cutefish::ui::Label* m_title;
     cutefish::ui::Label* m_subtitle;
+    LinkArea* m_artistLink;
     cutefish::ui::Label* m_elapsed;
     cutefish::ui::Label* m_remaining;
     SeekBar* m_seek;

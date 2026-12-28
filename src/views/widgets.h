@@ -47,6 +47,19 @@ protected:
     bool m_pressed = false;
 };
 
+// Vuelve pulsable una etiqueta: se pone encima, a la medida de su texto.
+class LinkArea : public Clickable
+{
+public:
+    LinkArea();
+
+    // Después de colocar la etiqueta, que es su hermana.
+    void placeOver(const cutefish::ui::Label* label, bool centered = false);
+
+protected:
+    void paint(cutefish::ui::Painter& painter) override;
+};
+
 // Un icono con un círculo detrás al pasar el puntero. Marcado, toma el color
 // de acento.
 class IconButton : public Clickable
@@ -100,6 +113,8 @@ class CoverView : public cutefish::ui::View
 {
 public:
     explicit CoverView(double radius);
+
+    void setRadius(double radius);
 
     // Vacío: sin álbum.
     void setAlbum(const std::string& artist, const std::string& album, const std::string& image);

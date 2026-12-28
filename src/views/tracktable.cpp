@@ -162,7 +162,7 @@ public:
                 label->setText(track->title);
                 label->setWeight(playing ? 600 : 400);
                 break;
-            case Column::Duration: label->setText(core::formatTime(track->duration)); break;
+            case Column::Duration: label->setText(track->duration > 0 ? core::formatTime(track->duration) : ""); break;
             case Column::Artist: label->setText(track->artist); break;
             case Column::Album: label->setText(track->album); break;
             case Column::Genre: label->setText(track->genre); break;
@@ -466,7 +466,8 @@ void TrackTable::selectAll()
 
 void TrackTable::playRow(size_t row)
 {
-    m_player.play(m_tracks, row);
+    if (!onPlay || !onPlay(m_tracks[row]))
+        m_player.play(m_tracks, row);
 }
 
 void TrackTable::showMenu(size_t row, PointF windowPosition)
