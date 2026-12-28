@@ -25,11 +25,14 @@ add_library(reproductor-core STATIC
     src/core/backend.cpp
     src/core/catalog.cpp
     src/core/downloads.cpp
+    src/core/fileopener.cpp
+    src/core/instance.cpp
     src/core/library.cpp
     src/core/locallibrary.cpp
     src/core/lyrics.cpp
     src/core/mpris.cpp
     src/core/mpvengine.cpp
+    src/core/notifier.cpp
     src/core/onlinecovers.cpp
     src/core/player.cpp
     src/core/streamingengine.cpp
@@ -51,6 +54,7 @@ add_library(reproductor-ui STATIC
     src/views/lyricspage.cpp
     src/views/mainwindow.cpp
     src/views/namedialog.cpp
+    src/views/nowplaying.cpp
     src/views/onlinepages.cpp
     src/views/playerbar.cpp
     src/views/sidebar.cpp
@@ -105,6 +109,7 @@ if(BUILD_TESTING)
     target_link_libraries(reproductor-coretest PRIVATE reproductor-core PkgConfig::TAGLIB SQLite::SQLite3)
     add_test(NAME biblioteca COMMAND reproductor-coretest biblioteca)
     add_test(NAME guardadas COMMAND reproductor-coretest guardadas)
+    add_test(NAME abrir COMMAND reproductor-coretest abrir)
     add_test(NAME letra COMMAND reproductor-coretest letra)
     add_test(NAME sonido COMMAND reproductor-coretest sonido)
     add_test(NAME youtube COMMAND reproductor-coretest youtube)

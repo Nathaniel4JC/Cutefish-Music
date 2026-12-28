@@ -10,6 +10,7 @@
 #include "simulatedengine.h"
 #include "views/glyphs.h"
 #include "views/mainwindow.h"
+#include "views/nowplaying.h"
 #include "views/tracktable.h"
 
 #include "base/event_loop.h"
@@ -116,6 +117,7 @@ int main(int argc, char** argv)
     window.resize({1100, 700});
     main.show();
     window.grab();
+    check(app.dockMenu() != nullptr, "el dock tiene menú");
 
     const auto capture = [&](const std::string& name) { window.grab().savePng(directory + "/" + name + ".png"); };
     const auto at = [&](const std::string& name, double fraction = 0.5) {
@@ -704,6 +706,54 @@ int main(int argc, char** argv)
         const core::PlaylistId id = real.createPlaylist("Mezcla", real.allTracks());
         third.open({Section::Playlist, id});
         view.grab().savePng(directory + "/30-lista-youtube.png");
+    }
+
+    // El panel de la barra superior y el menú del dock.
+    {
+        player.play({1, 2, 3}, 0);
+        Window popup;
+        popup.resize(views::NowPlayingPanel::kSize);
+        auto content = std::make_unique<views::NowPlayingPanel>(player);
+        int lyrics = 0, opened = 0;
+        content->onLyrics = [&] { ++lyrics; };
+        content->onOpenApplication = [&] { ++opened; };
+        popup.setContentView(std::move(content));
+        popup.show();
+        popup.grab().savePng(directory + "/40-panel-barra.png");
+        const auto press = [&](const std::string& name) {
+            View* view = find(popup.contentView(), name);
+            TestInput::click(popup, view->mapToWindow({view->geometry().width / 2, view->geometry().height / 2}));
+            popup.grab();
+        };
+        press("panel-play");
+        check(!player.isPlaying(), "el panel de la barra pausa");
+        press("panel-play");
+        press("panel-next");
+        check(player.isPlaying() && player.current()->id != 1, "reanuda y pasa a la siguiente");
+        press("panel-previous");
+        check(player.current()->id == 1, "y vuelve a la anterior");
+        press("panel-seek");
+        check(player.position() > 1, "su línea de tiempo salta");
+        press("panel-lyrics");
+        press("panel-open");
+        check(lyrics == 1 && opened == 1, "abre la letra y la aplicación");
+
+        Window bar;
+        bar.resize({200, 28});
+        auto label = std::make_unique<views::NowPlayingLabel>();
+        label->set("Un título demasiado largo para caber en la barra superior", true);
+        check(label->preferredWidth() <= 200, "el título largo se corta en la barra");
+        bar.setContentView(std::move(label));
+        bar.show();
+        bar.grab().savePng(directory + "/41-barra.png");
+
+        views::PlayerMenu dock(player);
+        dock.menu().popup(&window, {300, 200});
+        top().grab().savePng(directory + "/42-menu-dock.png");
+        TestInput::typeKey(top(), key::Down);
+        TestInput::typeKey(top(), key::Return);
+        settle(app);
+        check(!player.isPlaying(), "la primera opción del menú del dock pausa");
     }
 
     // Tema oscuro y tamaño mínimo.

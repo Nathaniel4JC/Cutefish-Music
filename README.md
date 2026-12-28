@@ -43,7 +43,7 @@ Para Debian 13 con Cutefish, en computadoras de 64 bits (amd64). Descarga el
 e instálalo desde la carpeta donde quedó:
 
 ```sh
-sudo apt install ./apolo-music-cutefish-0.2.0.deb
+sudo apt install ./apolo-music-cutefish-0.3.0.deb
 ```
 
 `apt` trae lo que falte. Aparece en el lanzador como **Apolo Cutefish**. Para
@@ -105,6 +105,10 @@ Aparece en el lanzador como **Apolo Cutefish**. Para actualizarla, haz
 | Buscar álbumes, artistas o playlists   | Los filtros debajo del buscador de YouTube                      |
 | Escuchar solo a un artista             | Doble clic en una canción de la búsqueda: al terminar siguen las suyas. En cualquier otra, clic derecho, «Reproducir solo a este artista» |
 | Entrar al canal de un artista          | Clic en su nombre en el panel de abajo, o clic derecho en una canción, «Ir al artista» |
+| Controlarla desde la barra superior    | Clic en el título de la canción, junto al reloj; con clic derecho, un menú corto. También en el menú del dock |
+| Seguir oyendo sin la ventana           | Ciérrala con la música sonando; vuelve desde la barra superior. Para salir: Ctrl+Q, o «Salir» con clic derecho en la barra |
+| Abrir un archivo de música             | Doble clic en Archivos: se añade a la biblioteca y suena        |
+| Apagar los avisos de cada canción      | Menú «Controles», «Avisar al cambiar de canción»                |
 | Ver la letra                           | Clic en la carátula del panel de abajo, o Ctrl+L                |
 | Saltar a una parte de la canción       | Clic en esa línea de la letra                                   |
 | Guardar una canción de YouTube         | El botón + de su fila                                           |

@@ -19,6 +19,8 @@ public:
 
     std::function<void()> onRaise;
     std::function<void()> onQuit;
+    // Reproducir esta dirección.
+    std::function<void(const std::string& uri)> onOpen;
 
 private:
     void exportRoot();

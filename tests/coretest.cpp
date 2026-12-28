@@ -1,10 +1,12 @@
 // Prueba la biblioteca y el sonido con archivos de verdad, creados aquí:
 // tonos cortos en WAV con sus etiquetas. mpv reproduce sin tarjeta de sonido.
-//   reproductor-coretest biblioteca|guardadas|sonido|youtube
+//   reproductor-coretest biblioteca|guardadas|abrir|letra|sonido|youtube
 //   reproductor-coretest internet build/apolo-backend
 #include "core/backend.h"
 #include "core/catalog.h"
 #include "core/downloads.h"
+#include "core/fileopener.h"
+#include "core/instance.h"
 #include "core/locallibrary.h"
 #include "core/lyrics.h"
 #include "core/mpvengine.h"
@@ -377,6 +379,48 @@ public:
 };
 
 // Las canciones de YouTube en la biblioteca, en listas y descargadas.
+static void testOpen()
+{
+    cutefish::base::file::TemporaryDirectory temporary(fs::temp_directory_path().string(), "reproductor-");
+    const fs::path base = fs::canonical(temporary.path());
+    EventLoop loop;
+    writeSong(base / "con espacio & ñ.wav", {"Uno", "Ana", "", 0}, 3);
+    writeSong(base / "dos.wav", {"Dos", "Ana", "", 0}, 3);
+    writeSong(base / "carpeta/tres.wav", {"Tres", "Ana", "", 0}, 3);
+    std::ofstream(base / "roto.mp3") << "esto no es música";
+    const std::string one = (base / "con espacio & ñ.wav").string(), two = (base / "dos.wav").string();
+
+    fs::create_symlink(two, base / "enlace.wav");
+    check(core::localFiles({"file://" + base.string() + "/con%20espacio%20%26%20%C3%B1.wav", (base / "enlace.wav").string(),
+                            "/no/existe.mp3", "https://example.com/a.mp3"})
+                  == std::vector<std::string> {one, two},
+          "entiende rutas, direcciones y enlaces, y descarta lo que no existe");
+
+    core::LocalLibrary library((base / "datos.db").string(), (base / "caratulas").string());
+    core::Player player(library, std::make_unique<core::MpvEngine>(true));
+    core::FileOpener opener(library, player);
+    const auto playing = [&] { return player.current() ? player.current()->title : std::string(); };
+    opener.open({});
+    check(!library.isImporting(), "sin archivos no hace nada");
+    opener.open({two, one});
+    check(waitFor(loop, [&] { return player.isPlaying(); }) && playing() == "Dos" && library.tracks().size() == 2,
+          "abrir archivos los añade y los reproduce en orden");
+    player.next();
+    check(playing() == "Uno", "uno tras otro");
+    opener.open({two});
+    check(playing() == "Dos" && !library.isImporting(), "los que ya están suenan enseguida");
+    library.removeTracks({idOf(library, "Uno")});
+    opener.open({one});
+    check(waitFor(loop, [&] { return playing() == "Uno"; }), "uno quitado de la biblioteca vuelve al abrirlo");
+    library.import({(base / "carpeta").string()});
+    library.rescan(false);
+    writeSong(base / "cuatro.wav", {"Cuatro", "Ana", "", 0}, 3);
+    opener.open({(base / "cuatro.wav").string()});
+    check(waitFor(loop, [&] { return playing() == "Cuatro"; }), "espera su turno si se está leyendo otra cosa");
+    opener.open({(base / "roto.mp3").string()});
+    check(waitFor(loop, [&] { return !library.isImporting(); }) && playing() == "Cuatro", "lo que no es música no corta la que suena");
+}
+
 static void testSaved()
 {
     using cutefish::base::json::Value;
@@ -727,6 +771,8 @@ int main(int argc, char** argv)
         testSound();
     if (part.empty() || part == "youtube")
         testYoutube();
+    if (part.empty() || part == "abrir")
+        testOpen();
     if (part.empty() || part == "letra")
         testLyrics();
     if (part == "internet" && argc > 2)

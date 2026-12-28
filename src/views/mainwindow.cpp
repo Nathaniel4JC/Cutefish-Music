@@ -9,6 +9,7 @@
 #include "views/browserpage.h"
 #include "views/lyricspage.h"
 #include "views/namedialog.h"
+#include "views/nowplaying.h"
 #include "views/onlinepages.h"
 #include "views/playerbar.h"
 #include "views/suggestionlist.h"
@@ -677,15 +678,17 @@ MainWindow::MainWindow(core::Library& library, core::Player& player, core::Backe
     m_playerChanged = player.changed.connect([this] {
         for (TrackTable* table : tables())
             table->refresh();
-        const core::Track* track = m_player.current();
-        m_window.setTitle(track && m_player.isPlaying() ? track->title + " — " + track->artist : version::kName);
+        updateTitle();
     });
+    updateTitle();
     open({Section::Songs});
 }
 
 MainWindow::~MainWindow()
 {
     m_window.setMainMenu(nullptr);
+    if (Application::instance()->dockMenu() == &m_dockMenu->menu())
+        Application::instance()->setDockMenu(nullptr);
 }
 
 void MainWindow::open(const Destination& destination)
@@ -707,6 +710,11 @@ void MainWindow::open(const Destination& destination)
     // Ya visible: sin música local estaba oculto.
     if (!sameDestination && destination.section == Section::Online)
         m_root->row->search->setFocus(FocusReason::Other);
+}
+
+const Destination& MainWindow::destination() const
+{
+    return m_root->destination;
 }
 
 void MainWindow::openAlbum(const core::Album& album)
@@ -990,6 +998,13 @@ void MainWindow::toggleLyrics()
         m_root->lyrics->close();
     else
         m_root->lyrics->open();
+}
+
+void MainWindow::showLyrics()
+{
+    if (!m_root->lyrics->isOpen())
+        m_root->lyrics->open();
+    m_window.activate();
 }
 
 void MainWindow::lyricsToggled()
@@ -1292,6 +1307,12 @@ void MainWindow::showAbout()
     m_about->show();
 }
 
+void MainWindow::updateTitle()
+{
+    const core::Track* track = m_player.current();
+    m_window.setTitle(track && m_player.isPlaying() ? track->title + " — " + track->artist : version::kName);
+}
+
 void MainWindow::updateBackground()
 {
     m_window.setBackgroundColor(m_window.isActive() ? ColorId::TranslucentWindowBackground
@@ -1324,7 +1345,15 @@ void MainWindow::buildMenu()
     const size_t shuffle = controls->addItem("Aleatorio", [this] { m_player.setShuffle(!m_player.shuffle()); });
     controls->addItem("Cambiar repetición", [this] { m_player.cycleRepeat(); });
     controls->addItem("Silenciar", [this] { m_root->bar->toggleMute(); });
-    controls->onAboutToShow = [this, controls, shuffle] { controls->setItemChecked(shuffle, m_player.shuffle()); };
+    controls->addSeparator();
+    const size_t notify = controls->addItem("Avisar al cambiar de canción", [this] {
+        if (onNotifies)
+            onNotifies(!notifies());
+    });
+    controls->onAboutToShow = [this, controls, shuffle, notify] {
+        controls->setItemChecked(shuffle, m_player.shuffle());
+        controls->setItemChecked(notify, notifies && notifies());
+    };
 
     Menu* view = m_menu->addSubmenu("Visualización");
     view->setItemKeyEquivalent(view->addItem("Letra de la canción", [this] { toggleLyrics(); }), "l", ControlModifier);
@@ -1340,6 +1369,8 @@ void MainWindow::buildMenu()
         view->setItemKeyEquivalent(view->addItem(text, [this, section] { open({section}); }), std::string(1, digit++),
                                    ControlModifier);
     m_window.setMainMenu(m_menu.get());
+    m_dockMenu = std::make_unique<PlayerMenu>(m_player);
+    Application::instance()->setDockMenu(&m_dockMenu->menu());
 }
 
 void MainWindow::addShortcuts()

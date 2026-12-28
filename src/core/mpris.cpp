@@ -61,8 +61,10 @@ void Mpris::exportRoot()
     m_root.addProperty("HasTrackList", [] { return false; });
     m_root.addProperty("Identity", [] { return std::string(version::kName); });
     m_root.addProperty("DesktopEntry", [] { return std::string("apolo-cutefish"); });
-    m_root.addProperty("SupportedUriSchemes", [] { return std::vector<std::string>(); });
-    m_root.addProperty("SupportedMimeTypes", [] { return std::vector<std::string>(); });
+    m_root.addProperty("SupportedUriSchemes", [] { return std::vector<std::string> {"file"}; });
+    m_root.addProperty("SupportedMimeTypes", [] {
+        return std::vector<std::string> {"audio/mpeg", "audio/flac", "audio/ogg", "audio/mp4", "audio/x-wav"};
+    });
     m_root.publish();
 }
 
@@ -95,7 +97,10 @@ void Mpris::exportPlayer()
             && seconds <= m_player.duration())
             m_player.seek(seconds);
     });
-    m_object.addMethod("OpenUri", [](std::string) {});
+    m_object.addMethod("OpenUri", [this](std::string uri) {
+        if (onOpen)
+            onOpen(uri);
+    });
     m_object.addSignal("Seeked", "x");
 
     const auto hasTrack = [this] { return m_player.current() != nullptr; };

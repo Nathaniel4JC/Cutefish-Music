@@ -7,6 +7,7 @@
 #include "base/timer.h"
 #include "ui/window.h"
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -27,6 +28,7 @@ namespace views {
 
 class AboutDialog;
 class NameDialog;
+class PlayerMenu;
 class TrackTable;
 
 class MainWindow
@@ -39,11 +41,19 @@ public:
     cutefish::ui::Window& window() { return m_window; }
     void show() { m_window.show(); }
     void open(const Destination& destination);
+    // La sección a la vista.
+    const Destination& destination() const;
     void openAlbum(const core::Album& album);
     // Un álbum, artista o playlist de YouTube, sobre la página de ahora.
     void openCard(const core::Card& card);
     void setSearch(const std::string& text);
     void showAbout();
+    // Trae la ventana al frente con la letra abierta.
+    void showLyrics();
+
+    // Los avisos de cada canción, que se encienden y apagan desde el menú.
+    std::function<bool()> notifies;
+    std::function<void(bool notifies)> onNotifies;
 
 private:
     class Root;
@@ -101,6 +111,7 @@ private:
                  std::function<void()> accepted);
     std::vector<TrackTable*> tables() const;
 
+    void updateTitle();
     void updateBackground();
     void buildMenu();
     void addShortcuts();
@@ -112,6 +123,7 @@ private:
     cutefish::ui::Window m_window;
     std::unique_ptr<cutefish::ui::Menu> m_menu;
     std::unique_ptr<cutefish::ui::Menu> m_contextMenu;
+    std::unique_ptr<PlayerMenu> m_dockMenu;
     std::unique_ptr<cutefish::ui::FileChooser> m_chooser;
     std::unique_ptr<cutefish::ui::ConfirmDialog> m_confirm;
     std::unique_ptr<NameDialog> m_nameDialog;

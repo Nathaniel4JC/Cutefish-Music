@@ -1,14 +1,19 @@
 #include "core/backend.h"
 #include "core/downloads.h"
+#include "core/fileopener.h"
+#include "core/instance.h"
 #include "core/locallibrary.h"
 #include "core/mpris.h"
 #include "core/mpvengine.h"
+#include "core/notifier.h"
 #include "core/onlinecovers.h"
 #include "core/player.h"
 #include "core/streamingengine.h"
 #include "views/glyphs.h"
 #include "views/mainwindow.h"
+#include "views/nowplaying.h"
 
+#include "base/event_loop.h"
 #include "base/paths.h"
 #include "base/settings.h"
 #include "base/timer.h"
@@ -20,6 +25,11 @@
 #include <cstdio>
 #include <exception>
 #include <filesystem>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 using namespace cutefish;
 
@@ -31,6 +41,140 @@ static std::string backendProgram()
     return std::filesystem::exists(beside, error) ? beside.string() : BACKEND_INSTALLED;
 }
 
+// La ventana y lo que sigue sin ella: al cerrarla con música sonando la
+// aplicación se queda en la barra superior.
+class Session
+{
+public:
+    Session(ui::Application& app, core::Instance& instance)
+        : m_app(app)
+        , m_library(base::paths::dataHome() + "/reproductor/biblioteca.db", base::paths::cacheHome() + "/reproductor/caratulas")
+        , m_backend(backendProgram(), base::paths::cacheHome() + "/reproductor/youtube")
+        , m_covers(m_library, m_backend, base::paths::cacheHome() + "/reproductor/youtube/caratulas")
+        , m_downloads(m_library, m_backend, base::paths::dataHome() + "/reproductor/descargas")
+        , m_player(m_library, std::make_unique<core::StreamingEngine>(std::make_unique<core::MpvEngine>(), m_backend))
+        , m_opener(m_library, m_player)
+        , m_settings(base::paths::cutefishConfig("reproductor"))
+        , m_mpris(app.sessionBus(), m_player)
+        , m_notifier(app.sessionBus(), m_player)
+    {
+        m_player.setVolume(m_settings.doubleValue("player/volume", m_player.volume()));
+        m_player.setShuffle(m_settings.boolValue("player/shuffle"));
+        m_player.setRepeat(core::Repeat(std::clamp<int64_t>(m_settings.intValue("player/repeat"), 0, 2)));
+        m_notifier.setEnabled(m_settings.boolValue("player/notifications", true));
+
+        instance.onOpen = [this](const std::vector<std::string>& files, const std::string& token) {
+            showWindow(token);
+            m_opener.open(files);
+        };
+        m_mpris.onRaise = [this] { showWindow(); };
+        m_mpris.onQuit = [this] { m_app.quit(); };
+        m_mpris.onOpen = [this](const std::string& uri) { m_opener.open(core::localFiles({uri})); };
+        m_notifier.isWatching = [this] { return m_window && m_window->window().isActive(); };
+        m_notifier.onActivated = [this](const std::string& token) { showWindow(token); };
+        if (ui::StatusItem::isSupported()) {
+            m_item = std::make_unique<views::NowPlayingItem>(m_player);
+            m_item->onOpenApplication = [this] { showWindow(); };
+            m_item->onLyrics = [this] {
+                showWindow();
+                m_window->showLyrics();
+            };
+        }
+        // Se guarda al rato de cambiar, por si la aplicación no llega a
+        // cerrarse bien; la espera junta los pasos de arrastrar el volumen.
+        m_saving.setSingleShot(true);
+        m_saving.setInterval(std::chrono::seconds(1));
+        m_saving.onTimeout = [this] { remember(); };
+        m_changed = m_player.changed.connect([this] {
+            m_saving.start();
+            // Sin ventana ni canción no quedaría nada a la vista.
+            if (!m_window && !m_player.current())
+                m_app.quit();
+        });
+    }
+
+    void start(const std::vector<std::string>& files)
+    {
+        showWindow();
+        // Antes que la revisión de las carpetas, que puede tardar.
+        m_opener.open(files);
+        m_library.rescan(false);
+        m_covers.refresh();
+        m_downloads.start();
+    }
+
+    void remember()
+    {
+        m_settings.setValue("player/volume", m_player.volume());
+        m_settings.setValue("player/shuffle", m_player.shuffle());
+        m_settings.setValue("player/repeat", int(m_player.repeat()));
+        m_settings.setValue("player/notifications", m_notifier.isEnabled());
+        m_settings.sync();
+    }
+
+private:
+    void showWindow(const std::string& token = {})
+    {
+        m_closing = false;
+        if (m_window) {
+            m_window->window().activate(token);
+            return;
+        }
+        m_window = std::make_unique<views::MainWindow>(m_library, m_player, m_backend, m_covers, m_downloads);
+        m_window->notifies = [this] { return m_notifier.isEnabled(); };
+        m_window->onNotifies = [this](bool notifies) {
+            m_notifier.setEnabled(notifies);
+            remember();
+        };
+        m_window->window().onCloseRequested = [this] { closeWindow(); };
+        if (m_destination)
+            m_window->open(*m_destination);
+        m_window->show();
+        if (!token.empty())
+            m_window->window().activate(token);
+    }
+
+    void closeWindow()
+    {
+        if (!m_item || !m_player.isPlaying()) {
+            m_app.quit();
+            return;
+        }
+        // La ventana está atendiendo su propio cierre.
+        m_closing = true;
+        m_app.loop().post([this] {
+            if (!std::exchange(m_closing, false) || !m_window)
+                return;
+            m_destination = m_window->destination();
+            m_window.reset();
+            if (!m_settings.boolValue("window/explained")) {
+                m_settings.setValue("window/explained", true);
+                m_settings.sync();
+                m_notifier.notify("La música sigue sonando",
+                                  "Contrólala desde la barra superior. Para salir, clic derecho en la canción.");
+            }
+        });
+    }
+
+    ui::Application& m_app;
+    core::LocalLibrary m_library;
+    core::Backend m_backend;
+    core::OnlineCovers m_covers;
+    core::Downloads m_downloads;
+    core::Player m_player;
+    core::FileOpener m_opener;
+    base::Settings m_settings;
+    core::Mpris m_mpris;
+    core::Notifier m_notifier;
+    std::unique_ptr<views::MainWindow> m_window;
+    std::unique_ptr<views::NowPlayingItem> m_item;
+    // Donde se quedó la ventana cerrada.
+    std::optional<views::Destination> m_destination;
+    bool m_closing = false;
+    base::Timer m_saving;
+    base::Subscription m_changed;
+};
+
 int main(int argc, char** argv)
 {
     ui::Application app(argc, argv);
@@ -39,42 +183,23 @@ int main(int argc, char** argv)
     const auto language = app.languageChanged.connect([] { std::setlocale(LC_NUMERIC, "C"); });
     views::registerGlyphs();
 
+    const std::vector<std::string> files = core::localFiles({argv + std::min(argc, 1), argv + argc});
+    core::Instance instance(app.sessionBus());
+    switch (instance.start(files, app.takeActivationToken())) {
+    case core::Instance::Result::First:
+        break;
+    case core::Instance::Result::Forwarded:
+        return 0;
+    case core::Instance::Result::Failed:
+        std::fprintf(stderr, "reproductor: ya está abierto, pero no responde\n");
+        return 1;
+    }
+
     try {
-        core::LocalLibrary library(base::paths::dataHome() + "/reproductor/biblioteca.db",
-                                   base::paths::cacheHome() + "/reproductor/caratulas");
-        core::Backend backend(backendProgram(), base::paths::cacheHome() + "/reproductor/youtube");
-        core::OnlineCovers covers(library, backend, base::paths::cacheHome() + "/reproductor/youtube/caratulas");
-        core::Downloads downloads(library, backend, base::paths::dataHome() + "/reproductor/descargas");
-        core::Player player(library, std::make_unique<core::StreamingEngine>(std::make_unique<core::MpvEngine>(), backend));
-        base::Settings settings(base::paths::cutefishConfig("reproductor"));
-        player.setVolume(settings.doubleValue("player/volume", player.volume()));
-        player.setShuffle(settings.boolValue("player/shuffle"));
-        player.setRepeat(core::Repeat(std::clamp<int64_t>(settings.intValue("player/repeat"), 0, 2)));
-
-        core::Mpris mpris(app.sessionBus(), player);
-        views::MainWindow window(library, player, backend, covers, downloads);
-        mpris.onRaise = [&] { window.window().activate(); };
-        mpris.onQuit = [&] { app.quit(); };
-        window.show();
-        library.rescan(false);
-        covers.refresh();
-        downloads.start();
-
-        const auto remember = [&] {
-            settings.setValue("player/volume", player.volume());
-            settings.setValue("player/shuffle", player.shuffle());
-            settings.setValue("player/repeat", int(player.repeat()));
-            settings.sync();
-        };
-        // Se guarda al rato de cambiar, por si la aplicación no llega a
-        // cerrarse bien; la espera junta los pasos de arrastrar el volumen.
-        base::Timer saving;
-        saving.setSingleShot(true);
-        saving.setInterval(std::chrono::seconds(1));
-        saving.onTimeout = remember;
-        const auto changed = player.changed.connect([&] { saving.start(); });
+        Session session(app, instance);
+        session.start(files);
         const int result = app.run();
-        remember();
+        session.remember();
         return result;
     } catch (const std::exception& error) {
         std::fprintf(stderr, "reproductor: %s\n", error.what());
