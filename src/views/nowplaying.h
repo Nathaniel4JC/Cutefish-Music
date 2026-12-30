@@ -99,16 +99,21 @@ private:
     void create();
     void updateWidth();
     void togglePanel();
+    void openMenu(cutefish::ui::PointF position);
+    void showPanel();
     // Al terminar lo que se atiende: puede venir de un clic en el panel.
     void later(std::function<void()> task);
+    // Cierra el panel desde el propio panel (se destruye al terminar el evento).
     void closePanel();
+    // Lo cierra desde la barra: se destruye ya, antes de abrir el otro popup.
+    void closePanelNow();
 
     core::Player& m_player;
     PlayerMenu m_menu;
     std::unique_ptr<cutefish::ui::StatusItem> m_item;
     NowPlayingLabel* m_label = nullptr;
     // Cuelga de m_item: se destruye antes.
-    std::unique_ptr<cutefish::ui::Window> m_panel;
+    std::shared_ptr<cutefish::ui::Window> m_panel;
     std::shared_ptr<char> m_alive = std::make_shared<char>();
     cutefish::base::Subscription m_changed;
 };

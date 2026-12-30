@@ -205,7 +205,7 @@ void NowPlayingItem::create()
     auto label = std::make_unique<NowPlayingLabel>();
     m_label = label.get();
     m_label->onClicked = [this] { togglePanel(); };
-    m_label->onMenu = [this](PointF position) { m_menu.menu().popup(&m_item->window(), position); };
+    m_label->onMenu = [this](PointF position) { openMenu(position); };
     m_item->setContentView(std::move(label));
     m_label->setColor(m_item->foregroundColor());
     m_item->onAppearanceChanged = [this] { m_label->setColor(m_item->foregroundColor()); };
@@ -222,7 +222,7 @@ void NowPlayingItem::refresh()
                 if (m_player.current())
                     return;
                 m_menu.menu().close();
-                m_panel.reset();
+                closePanelNow();
                 m_label = nullptr;
                 m_item.reset();
             });
@@ -250,29 +250,61 @@ void NowPlayingItem::updateWidth()
 
 void NowPlayingItem::togglePanel()
 {
-    if (m_panel) {
-        closePanel();
+    // El menú contextual y el mini reproductor nunca se muestran a la vez.
+    if (m_menu.menu().isOpen()) {
+        m_menu.menu().close();
+        // El menú destruye su ventana al siguiente turno; después se abre el panel.
+        later([this] {
+            if (m_item && m_player.current() && !m_menu.menu().isOpen())
+                showPanel();
+        });
         return;
     }
-    m_panel = std::make_unique<Window>(&m_item->window(), m_item->popupPlacement(4));
-    PopupGlass::prepare(*m_panel);
-    m_panel->resize(NowPlayingPanel::kSize);
-    m_panel->setBackgroundBlur({0, 0, NowPlayingPanel::kSize.width, NowPlayingPanel::kSize.height}, NowPlayingPanel::kRadius);
-    m_panel->setContentView(std::make_unique<NowPlayingPanel>(m_player));
-    m_panel->onCloseRequested = [this] { closePanel(); };
-    m_panel->addShortcut(NoModifier, key::Escape, [this] { closePanel(); });
-    m_panel->addShortcut(NoModifier, key::Space, [this] { m_player.togglePlaying(); });
-    m_item->setHighlighted(true);
+    if (m_panel) {
+        closePanelNow();
+        return;
+    }
+    showPanel();
+}
+
+void NowPlayingItem::openMenu(PointF position)
+{
+    closePanelNow();
+    if (!m_menu.menu().isOpen() && m_item)
+        m_menu.menu().popup(&m_item->window(), position);
+}
+
+void NowPlayingItem::showPanel()
+{
+    if (!m_item || m_panel)
+        return;
+    auto panel = std::shared_ptr<Window>(new Window(&m_item->window(), m_item->popupPlacement(4)));
+    PopupGlass::prepare(*panel);
+    panel->resize(NowPlayingPanel::kSize);
+    panel->setBackgroundBlur({0, 0, NowPlayingPanel::kSize.width, NowPlayingPanel::kSize.height}, NowPlayingPanel::kRadius);
+    panel->setContentView(std::make_unique<NowPlayingPanel>(m_player));
+    panel->onCloseRequested = [this] { closePanel(); };
+    panel->addShortcut(NoModifier, key::Escape, [this] { closePanel(); });
+    panel->addShortcut(NoModifier, key::Space, [this] { m_player.togglePlaying(); });
+    m_panel = std::move(panel);
     m_panel->show();
 }
 
 void NowPlayingItem::closePanel()
 {
-    later([this] {
-        m_panel.reset();
-        if (m_item)
-            m_item->setHighlighted(false);
-    });
+    if (!m_panel)
+        return;
+    // Su propio evento sigue en curso: se suelta al terminar.
+    std::shared_ptr<Window> closing = std::move(m_panel);
+    later([closing = std::move(closing)]() mutable { closing.reset(); });
+}
+
+void NowPlayingItem::closePanelNow()
+{
+    if (!m_panel)
+        return;
+    std::shared_ptr<Window> closing = std::move(m_panel);
+    closing.reset();
 }
 
 } // namespace views

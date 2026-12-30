@@ -528,9 +528,9 @@ int main(int argc, char** argv)
     }
     main.open({Section::Songs});
 
-    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "0.0.12" &&
+    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "0.0.13" &&
               std::string(version::kAuthor) == "Nathaniel4JC",
-          "nombre Music, versión 0.0.12 y autor Nathaniel4JC");
+          "nombre Music, versión 0.0.13 y autor Nathaniel4JC");
     main.showAbout();
     settle(app);
     Window* aboutWindow = nullptr;
@@ -1301,6 +1301,56 @@ int main(int argc, char** argv)
         check(player.current()->id == 1, "y vuelve a la anterior");
         press("panel-seek");
         check(player.position() > 1, "su línea de tiempo salta");
+
+        // El mini reproductor y el menú contextual son excluyentes.
+        {
+            views::NowPlayingItem item(player);
+            settle(app);
+            Window* itemWindow = nullptr;
+            for (Window* candidate : app.windows())
+                if (find(candidate->contentView(), "now-playing"))
+                    itemWindow = candidate;
+            check(itemWindow != nullptr, "hay elemento en la barra superior");
+            const auto panels = [&] {
+                int count = 0;
+                for (Window* candidate : app.windows())
+                    if (find(candidate->contentView(), "panel-cover"))
+                        ++count;
+                return count;
+            };
+            const auto menus = [&] {
+                int count = 0;
+                for (Window* candidate : app.windows())
+                    if (candidate != itemWindow && findByText(candidate->contentView(), i18n::tr("Salir")))
+                        ++count;
+                return count;
+            };
+            const int basePanels = panels();
+            const int baseMenus = menus();
+            if (itemWindow) {
+                View* label = find(itemWindow->contentView(), "now-playing");
+                const PointF center = label->mapToWindow({label->geometry().width / 2, label->geometry().height / 2});
+                itemWindow->grab();
+                TestInput::click(*itemWindow, center);
+                itemWindow->grab();
+                check(panels() == basePanels + 1 && menus() == baseMenus,
+                      "clic izquierdo abre solo el mini reproductor");
+                TestInput::click(*itemWindow, center, MouseButton::Right);
+                itemWindow->grab();
+                check(panels() == basePanels && menus() == baseMenus + 1,
+                      "clic derecho cierra el panel y abre solo el menú");
+                TestInput::click(*itemWindow, center);
+                settle(app);
+                itemWindow->grab();
+                check(panels() == basePanels + 1 && menus() == baseMenus,
+                      "clic izquierdo con el menú abierto deja solo el panel");
+                TestInput::click(*itemWindow, center);
+                settle(app);
+                itemWindow->grab();
+                check(panels() == basePanels && menus() == baseMenus,
+                      "otro clic izquierdo cierra el panel");
+            }
+        }
 
         Window bar;
         bar.resize({200, 28});

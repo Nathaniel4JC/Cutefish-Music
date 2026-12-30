@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg" alt="License: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/version-0.0.12-blue.svg" alt="Version 0.0.12">
+  <img src="https://img.shields.io/badge/version-0.0.13-blue.svg" alt="Version 0.0.13">
   <a href="README.es.md"><img src="https://img.shields.io/badge/idioma-espa%C3%B1ol-blue.svg" alt="Español"></a>
 </p>
 
@@ -67,7 +67,7 @@ It brings the files on your computer and YouTube Music together in one library, 
 For Debian 13 with Cutefish on 64-bit (amd64) computers. Download the `.deb` from the [latest release](https://github.com/Nathaniel4JC/Cutefish-Music/releases/latest) and install it from the folder where it was saved:
 
 ```sh
-sudo apt install ./cutefish-music-0.0.12.deb
+sudo apt install ./cutefish-music-0.0.13.deb
 ```
 
 `apt` installs any missing dependencies. The app appears in the launcher as **Music** with the Cutefish Music icon. To uninstall it:
