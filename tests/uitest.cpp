@@ -301,6 +301,9 @@ int main(int argc, char** argv)
     check(player.current()->id == 5, "al quitar aleatorio vuelve el orden");
     player.seek(75);
     capture("2-canciones");
+    TestInput::movePointer(window, {50, 300});
+    pumpFrames(window, 40);
+    window.grab().savePng(directory + "/50-panel-recogido.png");
 
     // Me gusta desde el panel y desde la fila de la canción, y la página Favoritos.
     {
@@ -353,6 +356,7 @@ int main(int argc, char** argv)
             TestInput::click(window, otherLike->mapToWindow({otherLike->geometry().width / 2, otherLike->geometry().height / 2}));
             window.grab();
             check(library.track(other)->liked && otherLike->isLiked(), "se marca desde la fila");
+            window.grab().savePng(directory + "/49-canciones-like.png");
         }
         if (favouritesLabel) {
             TestInput::click(window, favouritesLabel->mapToWindow({favouritesLabel->geometry().width / 2,
@@ -362,6 +366,7 @@ int main(int argc, char** argv)
             check(main.destination().section == Section::Favourites &&
                       favouritesTable->tracks() == std::vector<core::TrackId> {other},
                   "Favoritos muestra las canciones marcadas");
+            window.grab().savePng(directory + "/47-favoritos.png");
             auto* favouriteLike = findLike(find(window.contentView(), "songs"), other);
             if (favouriteLike) {
                 TestInput::movePointer(window, rowAt(find(window.contentView(), "songs"), 15, 100));
@@ -478,9 +483,9 @@ int main(int argc, char** argv)
     }
     main.open({Section::Songs});
 
-    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "0.0.9" &&
+    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "0.0.10" &&
               std::string(version::kAuthor) == "Nathaniel4JC",
-          "nombre Music, versión 0.0.9 y autor Nathaniel4JC");
+          "nombre Music, versión 0.0.10 y autor Nathaniel4JC");
     main.showAbout();
     settle(app);
     Window* aboutWindow = nullptr;
@@ -642,6 +647,7 @@ int main(int argc, char** argv)
             check(nameField != nullptr && nameField->isVisible(), "pide un nombre dentro del panel");
             check(eqWindow->size().height > normalHeight, "el panel crece para pedir el nombre");
             TestInput::typeText(*eqWindow, "Mi preset");
+            eqWindow->grab().savePng(directory + "/48-ecualizador-guardar.png");
             TestInput::typeKey(*eqWindow, key::Return);
             eqWindow->grab();
             check(main.equalizerPresets.size() == 1 && main.equalizerPresets[0].name == "Mi preset" &&

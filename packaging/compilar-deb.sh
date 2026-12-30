@@ -9,7 +9,7 @@ set -euo pipefail
 
 package=cutefish-music
 maintainer="Nathaniel4JC <nathaniel4jc@users.noreply.github.com>"
-homepage="https://github.com/RicardoSync/apolo-cutefish"
+homepage="https://github.com/Nathaniel4JC/Cutefish-Music"
 
 fail() { echo "Error: $*" >&2; exit 1; }
 step() { echo; echo "==> $*"; }
@@ -112,8 +112,8 @@ $package ($version) stable; urgency=medium
     propios guardables desde el ecualizador, canciones con «me gusta» desde el
     panel, la letra, el álbum y las filas (en un sitio uniforme), página Favoritos
     en la barra lateral, botones de cabecera del toolkit de Cutefish, página
-    Acerca de actualizada y nota de que Spotify no está previsto por ahora.
-    Los cambios están en: $homepage/releases
+    Acerca de actualizada, nota de que Spotify no está previsto por ahora y
+    documentación con capturas nuevas. Los cambios están en: $homepage/releases
 
  -- $maintainer  $(LC_ALL=C date -R -u -d "@$date")
 END
@@ -141,7 +141,7 @@ Replaces: apolo-music-cutefish
 Section: sound
 Priority: optional
 Homepage: $homepage
-Description: Local and YouTube music player for Cutefish (Music)
+Description: Native music player for Cutefish with YouTube Music integration
  Music brings together the music on your computer and YouTube songs in one
  library, to listen with an internet connection or download for offline use.
  It displays synced lyrics, includes a nine-band equalizer (62 Hz to 16 kHz) with

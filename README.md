@@ -1,84 +1,95 @@
-[![español](https://img.shields.io/badge/idioma-espa%C3%B1ol-blue)](README.es.md)
+<p align="center">
+  <img src="iconos-svg/app/cutefish-music.svg" alt="Cutefish Music" width="96">
+</p>
 
-# Music
+<h1 align="center">Cutefish Music</h1>
 
-Your music and YouTube's, in one player for Cutefish.
+<p align="center">A native music player for the Cutefish desktop, with your local library and YouTube Music in one place.</p>
 
-Codename: `cutefish-music`. Based on [Apolo Cutefish](https://github.com/RicardoSync/apolo-cutefish).
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg" alt="License: GPL-3.0"></a>
+  <img src="https://img.shields.io/badge/version-0.0.10-blue.svg" alt="Version 0.0.10">
+  <a href="README.es.md"><img src="https://img.shields.io/badge/idioma-espa%C3%B1ol-blue.svg" alt="Español"></a>
+</p>
 
-[![Song list](docs/canciones.png)](docs/canciones.png)
+![Cutefish Music](docs/screenshots/en/songs.png)
 
 ## What is it
 
-A music player for the Cutefish desktop, in the style of classic iTunes. It brings together the files on your computer and YouTube songs in the same library, so you can listen with an internet connection or download them for offline use.
+**Cutefish Music** (codename `cutefish-music`, launcher name **Music**) is a desktop music player made for Cutefish. It is written in C++ with the Cutefish Toolkit and backed by a Dart service for YouTube Music.
 
-- **Your music**: reads your folders and organizes them by songs, albums, artists and genres, with cover art. Your files are never modified.
-- **YouTube**: search for songs, albums, artists and playlists; play, save and download them without an account.
-- **Artists**: open their channel and listen only to their tracks.
-- **Lyrics**: follow along word by word over a blurred cover.
-- **Playlists**: mix songs from your disk and from YouTube.
-- **Equalizer**: nine bands from 62 Hz to 16 kHz (−12 to +12 dB), with presets (Flat, Bass, Classical, Dance, Rock, Treble…) and your own saved presets, in a frosted-glass popup window from the "Controls" menu or with Ctrl+Shift+E.
-- **Floating controls**: the full-height sidebar runs to the bottom, and playback controls float over the content in a more rounded frosted panel that shows just the song and timeline until the pointer hovers over it, then expands with the transport and volume controls.
-- **Likes**: heart songs from the playback panel, the lyrics page, the album header or in a fixed column beside each song's name in lists (revealed on hover); saved in the library and collected in the **Favourites** page below Recently Added.
-- **Frosted top bar**: content scrolling beneath the header blurs and fades in behind it with the Cutefish toolkit `HeaderBackdrop`.
-- **The essentials**: shuffle, repeat, queue, media keys, drag and drop, light and dark themes.
+It brings the files on your computer and YouTube Music together in one library, in the spirit of classic iTunes: browse your albums and artists, search YouTube without an account, follow synced lyrics, shape the sound with a nine-band equalizer, and keep your favourite songs one click away.
 
-This edition starts at version **0.0.1** and bumps the last number with every change.
+## Features
 
-## Who it's for
+- **Local music library** — add folders or individual files (or drag them onto the window) and browse by Songs, Albums, Artists, Genres or Recently Added. Cover art comes from tags or album folders, and your audio files are never modified.
+- **YouTube Music integration** — search for songs, albums, artists and playlists, pick from suggestions, open an artist's channel, or play only one artist's tracks. Save songs to your library and download them for offline listening, without an account.
+- **Synced lyrics** — follow the song word by word over a blurred cover backdrop, with a word-by-word highlight when timings allow. Click any line to jump to that point. Close the lyrics with the header button or `Escape`.
+- **Nine-band equalizer** — nine bands from **62 Hz to 16 kHz**, each from **−12 to +12 dB**, with built-in presets (Flat, Bass, Classical, Dance, Rock, Treble, Pop, Jazz, Vocal, Electronic, Acoustic…) and your own **saved custom presets** from inside the equalizer. Open it from **Controls → Equalizer** or with **Ctrl+Shift+E**; settings are remembered across restarts.
+- **Likes and Favourites** — heart songs from the playback panel, the lyrics page, the album/playlist header after Shuffle, or in a fixed column beside each song's name in lists (revealed when the row is hovered). Likes are stored in the library and gathered in a **Favourites** page in the sidebar, below Recently Added. You can also open Favourites with **Ctrl+9**.
+- **Cutefish-native interface** — a full-height translucent sidebar, a floating rounded playback panel with frosted glass blur that expands smoothly on hover, header buttons based on the toolkit's `HeaderButton` and `NavigationButtons` components, light and dark themes, and the toolkit's native dialogs, menus and drop-downs.
+- **Floating playback panel** — by default it shows only the cover, song details and timeline; hover to expand previous/play/next, the like button, shuffle/repeat/mute and volume. The frosted backdrop and rounded corners stay concentric with the inner panel.
+- **Frosted top bar** — content scrolling beneath the header blurs and fades behind it using the toolkit's `HeaderBackdrop`.
+- **Playback essentials** — queue, shuffle, repeat, media keys, MPRIS, top-bar and dock menus, per-song notifications (can be turned off), drag and drop, opening music files from Files, single-instance behaviour, and continuing playback without the window.
+- **Playlists** — mix local and YouTube songs in your own playlists; add several songs at once with Ctrl or Shift, and download the YouTube songs of a playlist.
+- **English and Spanish** — English is the default; the original Spanish interface is available with `CUTEFISH_MUSIC_LANG=es`.
 
-For anyone using Cutefish who wants an application made for their desktop, not a web page inside a window. Also for those who keep their music in folders and fill in the gaps with YouTube.
+## Screenshots
 
-## Why
+| Songs and expanded player | Compact player (hover to expand) |
+| --- | --- |
+| ![Songs](docs/screenshots/en/songs.png) | ![Compact player](docs/screenshots/en/player-collapsed.png) |
 
-[Apolo Music](https://github.com/RicardoSync/Apolo-Music) already existed for the phone. Music (codename `cutefish-music`) brings the same idea to the desktop: written in C++ with the Cutefish toolkit, backed by the same YouTube service in Dart.
+| Equalizer | Saving a custom preset |
+| --- | --- |
+| ![Equalizer](docs/screenshots/en/equalizer.png) | ![Save preset](docs/screenshots/en/equalizer-save.png) |
 
-## Language
+| Likes in song rows | Favourites page |
+| --- | --- |
+| ![Likes](docs/screenshots/en/likes.png) | ![Favourites](docs/screenshots/en/favourites.png) |
 
-This build includes both **English** (default) and **Spanish** translations.
+| Lyrics | YouTube Music search |
+| --- | --- |
+| ![Lyrics](docs/screenshots/en/lyrics.png) | ![YouTube](docs/screenshots/en/youtube.png) |
 
-- English is used by default; the YouTube service also requests English metadata.
-- To use the original Spanish interface, launch the app with:
+| Albums | Album with Play, Shuffle and Like |
+| --- | --- |
+| ![Albums](docs/screenshots/en/albums.png) | ![Album](docs/screenshots/en/album.png) |
 
-  ```sh
-  CUTEFISH_MUSIC_LANG=es cutefish-music
-  ```
-
-  (or `CUTEFISH_MUSIC_LANG=es cutefish-music` if you built it from source; `APOLO_LANG=es` is also accepted).
+| About | Dark theme |
+| --- | --- |
+| ![About](docs/screenshots/en/about.png) | ![Dark theme](docs/screenshots/en/dark.png) |
 
 ## Install
 
-For Debian 13 with Cutefish, on 64-bit (amd64) computers. Download the `.deb` from the [latest release](https://github.com/RicardoSync/apolo-cutefish/releases/latest) and install it from the folder where it was saved:
+For Debian 13 with Cutefish on 64-bit (amd64) computers. Download the `.deb` from the [latest release](https://github.com/Nathaniel4JC/Cutefish-Music/releases/latest) and install it from the folder where it was saved:
 
-```
-sudo apt install ./cutefish-music-0.0.9.deb
+```sh
+sudo apt install ./cutefish-music-0.0.10.deb
 ```
 
-`apt` installs any missing dependencies. It appears in the launcher as **Music**. To uninstall: `sudo apt remove cutefish-music`; your library and downloads are kept.
+`apt` installs any missing dependencies. The app appears in the launcher as **Music** with the Cutefish Music icon. To uninstall it:
 
-If you previously compiled it in your user account, remove that copy so the launcher opens the packaged version:
+```sh
+sudo apt remove cutefish-music
+```
 
-```
-rm -r ~/.local/bin/reproductor ~/.local/libexec/apolo-cutefish \
-    ~/.local/share/reproductor/logos \
-    ~/.local/share/applications/apolo-cutefish.desktop \
-    ~/.local/share/icons/hicolor/scalable/apps/apolo-cutefish.svg
-```
+Your library, playlists, downloads and settings are kept. The package declares `Conflicts`/`Replaces` against `apolo-music-cutefish`, so installing it replaces the old package cleanly.
 
 ## Build from source
 
 **1. Dependencies.** `cutefish-toolkit` comes from the Cutefish repository; if you use that desktop, it is already configured.
 
-```
+```sh
 sudo apt install git curl unzip build-essential cmake ninja-build pkg-config \
     cutefish-toolkit libmpv-dev libtag-dev libsqlite3-dev
 ```
 
 TagLib must be 2.0 or later.
 
-**2. The Dart SDK**, for the YouTube part. Only needed at build time. If you already have `dart` in your PATH, skip this step.
+**2. The Dart SDK**, for the YouTube service. It is only needed at build time. If `dart` is already in your `PATH`, skip this step.
 
-```
+```sh
 mkdir -p ~/.local/opt
 curl -Lo /tmp/dart.zip https://storage.googleapis.com/dart-archive/channels/stable/release/latest/sdk/dartsdk-linux-x64-release.zip
 unzip -q /tmp/dart.zip -d ~/.local/opt
@@ -88,54 +99,58 @@ It also builds without Dart, with local music only.
 
 **3. Build and install** in your user account, without sudo:
 
-```
-git clone https://github.com/RicardoSync/apolo-cutefish.git
-cd apolo-cutefish
+```sh
+git clone https://github.com/Nathaniel4JC/Cutefish-Music.git
+cd Cutefish-Music
 cmake -S . -B build -G Ninja -DCMAKE_INSTALL_PREFIX=$HOME/.local
 cmake --build build
 cmake --install build
 ```
 
-It appears in the launcher as **Music**. Existing libraries and settings under the old `reproductor` name are moved automatically on first launch. To update, run `git pull` and repeat the last two commands.
+It appears in the launcher as **Music**. To update, run `git pull` and repeat the last two commands.
 
 ## Usage
 
 | To… | Do this |
 | --- | --- |
 | Add music | The + button at the top, Ctrl+O, or drag folders into the window |
-| Search YouTube | "Search" in the sidebar, or Ctrl+6; choose a suggestion or press Enter |
+| Expand or collapse the player | Hover over the floating panel at the bottom; at rest it shows the cover, song details and timeline |
+| Like or unlike a song | The heart in the playback panel (between Next and the cover), the lyrics page, an album/playlist header (after Shuffle), or beside the song name in a row (visible on hover) |
+| See liked songs | **Favourites** in the sidebar, below Recently Added, or Ctrl+9 |
+| Adjust the equalizer | **Controls → Equalizer** or Ctrl+Shift+E: nine bands from 62 Hz to 16 kHz, presets, −12 to +12 dB |
+| Save your own equalizer preset | Move the bands, press **Save…** in the equalizer, type a name and press Enter; it stays in the preset drop-down |
+| View lyrics | Click the cover in the player, or Ctrl+L |
+| Jump to part of a song | Click that line in the lyrics |
+| Close the lyrics | The chevron button at the top right, or Escape |
+| Search YouTube | **Search** in the sidebar, or Ctrl+6; choose a suggestion or press Enter |
 | Search albums, artists or playlists | The filters below the YouTube search box |
-| Listen to only one artist | Double-click a song in search results: when it ends, only their tracks follow. On any other song, right-click, "Play Only This Artist" |
-| Open an artist's channel | Click their name in the bottom panel, or right-click a song, "Go to artist" |
+| Listen to only one artist | Double-click a song in search results: when it ends, only that artist's tracks follow. On any other song, right-click → **Play Only This Artist** |
+| Open an artist's channel | Click their name in the playback panel or album header, or right-click a song → **Go to artist** |
 | Control it from the top bar | Click the song title next to the clock; right-click for a short menu. Also available in the dock menu |
-| Keep listening without the window | Close it while music is playing; bring it back from the top bar. To quit: Ctrl+Q, or "Quit" from the top-bar right-click menu |
-| Open a music file | Double-click in Files: it is added to the library and starts playing |
-| Turn off per-song notifications | "Controls" menu, "Notify on Song Change" |
-| Adjust the equalizer | "Controls" menu, "Equalizer" or Ctrl+Shift+E: nine bands from 62 Hz to 16 kHz, presets, −12 to +12 dB |
-| View lyrics | Click the cover in the bottom panel, or Ctrl+L |
-| Jump to a part of the song | Click that line of the lyrics |
+| Keep listening without the window | Close the window while music is playing; bring it back from the top bar. To quit: Ctrl+Q, or **Quit** in the top-bar right-click menu |
+| Open a music file | Double-click it in Files: it is added to the library and starts playing |
+| Turn off per-song notifications | **Controls → Notify on Song Change** |
 | Save a YouTube song | The + button on its row |
 | Download it for offline listening | The cloud button on its row |
-| Create a playlist or add to one | Right-click songs, "Add to Playlist" |
-| Download the YouTube songs of a playlist | Right-click the playlist, "Download" |
+| Create a playlist or add to one | Right-click songs → **Add to Playlist** |
+| Download the YouTube songs of a playlist | Right-click the playlist → **Download** |
 | Select multiple songs | Ctrl or Shift while clicking |
 | Pause or skip tracks | Space, Ctrl+→ and Ctrl+← |
 
 The icon on each YouTube song shows its state: **+** not saved, **cloud** saved but needs internet, **arrow** downloading, **check mark** available offline.
 
-[![Albums](docs/albumes.png)](docs/albumes.png)
-
 ### Where things are stored
 
 | What | Where |
 | --- | --- |
-| Library and playlists | `~/.local/share/cutefish-music/biblioteca.db` |
+| Library, likes and playlists | `~/.local/share/cutefish-music/biblioteca.db` |
 | YouTube downloads (.m4a) | `~/.local/share/cutefish-music/descargas` |
 | Covers and lyrics | `~/.cache/cutefish-music` |
+| Settings, equalizer presets and window state | `~/.config/cutefish/cutefish-music` |
 
 ## About YouTube
 
-Music is not affiliated with YouTube or Google and does not use an official API, so searching or playback may fail when YouTube changes something. Respect artists' rights and YouTube's terms, which limit downloads.
+Cutefish Music is not affiliated with YouTube or Google and does not use an official API, so searching or playback may fail when YouTube changes something. Respect artists' rights and YouTube's terms, which limit downloads.
 
 ## About lyrics
 
@@ -147,44 +162,42 @@ Lyrics come from [Unison](https://unison.betterlyrics.org), [LRCLIB](https://lrc
 
 ## Development
 
-- `src/core`: library, queue, downloads and audio engine; knows nothing about the interface.
+- `src/core`: library and likes/playlists in SQLite, queue, downloads, equalizer model, and audio engine via mpv; knows nothing about the interface.
+- `src/views`: the Cutefish Toolkit window, pages, floating playback panel (`playerbar.*`), equalizer dialog (`equalizerdialog.*`) and likes button.
 - `src/i18n.h`, `src/i18n.cpp`, `backend/lib/i18n.dart`: English/Spanish translations (`CUTEFISH_MUSIC_LANG`).
-- `src/views`: the window and its pages.
 - `backend`: the YouTube service, in Dart, running in a separate process; its protocol is in [backend/README.md](backend/README.md).
-- `src/version.cpp`: name, version and credits (version 0.0.x, bumped on every change).
-- `src/core/equalizer.*` and `src/views/equalizerdialog.*`: nine-band equalizer (mpv `lavfi` filters), presets and its popup.
-- `src/views/playerbar.*`: floating rounded playback panel over the content area.
+- `src/version.cpp`: name, version and credits (version `0.0.x`, bumped on every change).
+- `packaging/compilar-deb.sh`: builds, tests and packages the `.deb`.
+- `docs/screenshots`: UI captures in English and Spanish, generated from the test suite.
 
 The tests need no screen, sound card or internet, and save a screenshot of each screen in `build/capturas`:
 
-```
+```sh
 ctest --test-dir build -j6 --output-on-failure
 ```
 
-This other test actually searches, plays and downloads from YouTube:
+Run the suite in Spanish with `CUTEFISH_MUSIC_LANG=es ctest ...`. This other test actually searches, plays and downloads from YouTube:
 
-```
+```sh
 ./build/cutefish-music-coretest internet build/cutefish-music-backend
 ```
 
 ### Create the installer
 
-```
+```sh
 packaging/compilar-deb.sh
 ```
 
 Builds, runs the tests and leaves `build/cutefish-music-<version>.deb`. The version comes from `src/version.cpp`. Use `--sin-pruebas` to skip the tests.
 
-Still to do: a start page with recommendations and radio.
-
 ## Credits
 
-- **[ytm-rs](https://github.com/grapedjuice/aeri)**, now called aeri, by [grapedjuice](https://github.com/grapedjuice) and contributors: the YouTube service is a Dart adaptation of their work. Without that project, this part would not exist.
-- **Ing. Ricardo Escobedo**, Software Escobedo: original Apolo Cutefish development and design.
-- **Nathaniel4JC**: this edition (English translation, Music rebrand, nine-band equalizer with presets, floating controls panel, About page).
+- **[ytm-rs](https://github.com/grapedjuice/aeri)** (now aeri), by [grapedjuice](https://github.com/grapedjuice) and contributors: the YouTube service is a Dart adaptation of their work. Without that project, this part would not exist.
+- **Ing. Ricardo Escobedo**, Software Escobedo: original Apolo Cutefish development and design, on which this edition is based.
+- **Nathaniel4JC**: this edition — English translation, Music rebrand, nine-band equalizer with built-in and custom presets, floating frosted playback panel, song likes and Favourites page, frosted top bar, toolkit header buttons, and About page.
 - **Unison** and **LRCLIB**: lyrics.
 - Built with Cutefish Toolkit, [mpv](https://mpv.io), [TagLib](https://taglib.org) and [SQLite](https://sqlite.org).
-- English translation, rebrand to Music, equalizer and About page: AI-assisted contribution based on the original Spanish strings.
+- English translation, rebrand to Music, equalizer, likes, UI polish and About page: AI-assisted contribution based on the original Spanish strings.
 
 ## License
 
