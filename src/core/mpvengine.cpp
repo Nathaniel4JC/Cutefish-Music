@@ -1,5 +1,7 @@
 #include "core/mpvengine.h"
 
+#include "i18n.h"
+
 #include "version.h"
 
 #include "base/event_loop.h"
@@ -24,7 +26,7 @@ MpvEngine::MpvEngine(bool silent)
     std::setlocale(LC_NUMERIC, "C");
     m_mpv = mpv_create();
     if (!m_mpv)
-        throw std::runtime_error("No se pudo iniciar mpv");
+        throw std::runtime_error(i18n::tr("No se pudo iniciar mpv"));
     const std::pair<const char*, const char*> kOptions[] = {
         {"config", "no"},          {"terminal", "no"},       {"load-scripts", "no"},   {"ytdl", "no"},
         {"idle", "yes"},           {"vid", "no"},            {"audio-display", "no"},  {"sid", "no"},
@@ -37,7 +39,7 @@ MpvEngine::MpvEngine(bool silent)
         mpv_set_option_string(m_mpv, "ao", "null");
     if (const int error = mpv_initialize(m_mpv); error < 0) {
         mpv_terminate_destroy(m_mpv);
-        throw std::runtime_error(std::string("No se pudo iniciar mpv: ") + mpv_error_string(error));
+        throw std::runtime_error(std::string(i18n::tr("No se pudo iniciar mpv: ")) + mpv_error_string(error));
     }
     mpv_observe_property(m_mpv, 0, "time-pos", MPV_FORMAT_DOUBLE);
     mpv_observe_property(m_mpv, 0, "duration", MPV_FORMAT_DOUBLE);
@@ -125,6 +127,12 @@ void MpvEngine::setVolume(double volume)
 {
     double percent = volume * 100;
     mpv_set_property_async(m_mpv, 0, "volume", MPV_FORMAT_DOUBLE, &percent);
+}
+
+void MpvEngine::setEqualizer(const Equalizer& equalizer)
+{
+    // Se aplica en caliente a la canción actual y queda para las siguientes.
+    mpv_set_property_string(m_mpv, "af", equalizer.filter().c_str());
 }
 
 void MpvEngine::drainEvents()

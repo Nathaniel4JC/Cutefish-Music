@@ -52,6 +52,7 @@ private:
     core::Backend& m_backend;
     cutefish::ui::ImageView* m_backdrop;
     CoverView* m_cover;
+    LikeButton* m_like;
     cutefish::ui::Label* m_title;
     cutefish::ui::Label* m_artist;
     LyricsText* m_text;

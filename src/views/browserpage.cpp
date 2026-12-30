@@ -1,9 +1,13 @@
 #include "views/browserpage.h"
 
+#include "i18n.h"
+#include "views/playerbar.h"
+
 #include "core/player.h"
 #include "views/tracktable.h"
 
 #include "ui/color_provider.h"
+#include "ui/header_backdrop.h"
 #include "ui/list_view.h"
 #include "ui/painter.h"
 #include "ui/theme.h"
@@ -65,14 +69,16 @@ BrowserPage::BrowserPage(const core::Library& library, core::Player& player, Fie
     : m_library(library)
     , m_field(field)
     , m_list(addChild<ListView>())
+    , m_backdrop(addChild<HeaderBackdrop>(m_list))
     , m_table(addChild<TrackTable>(library, player,
                                    field == Field::Artist
                                            ? std::vector<Column> {Column::Number, Column::Title, Column::Duration, Column::Album}
                                            : std::vector<Column> {Column::Number, Column::Title, Column::Duration,
                                                                   Column::Artist, Column::Album}))
 {
+    m_backdrop->setBaseColor(ColorRecipe(ColorId::SecondBackground));
     m_list->setRowHeight(36);
-    m_list->setMargins({0, 4, 0, 8});
+    m_list->setMargins({0, kWindowHeaderHeight + 4, 0, PlayerBar::kListBottomInset});
     m_list->createItem = [] { return std::make_unique<Row>(); };
     m_list->bindItem = [this](View* item, size_t row) {
         auto* view = static_cast<Row*>(item);
@@ -97,7 +103,7 @@ void BrowserPage::setTracks(const std::vector<core::TrackId>& tracks, bool keepP
         group.tracks.push_back(id);
     }
     m_groups.clear();
-    m_groups.push_back({"Todos", tracks});
+    m_groups.push_back({i18n::tr("Todos"), tracks});
     size_t selected = 0;
     for (auto& [key, group] : groups) {
         if (!previous.empty() && group.name == previous)
@@ -124,6 +130,7 @@ void BrowserPage::layout()
 {
     const double left = listWidth();
     m_list->setGeometry({0, 0, left, geometry().height});
+    m_backdrop->setGeometry({0, 0, left, kWindowHeaderHeight});
     m_table->setGeometry({left + 1, 0, std::max(0.0, geometry().width - left - 1), geometry().height});
 }
 

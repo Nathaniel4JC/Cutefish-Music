@@ -1,5 +1,7 @@
 #include "views/nowplaying.h"
 
+#include "i18n.h"
+
 #include "core/player.h"
 #include "version.h"
 
@@ -26,9 +28,9 @@ static constexpr double kMenuTitleWidth = 240;
 PlayerMenu::PlayerMenu(core::Player& player)
     : m_player(player)
     , m_title(m_menu.addItem({}, {}))
-    , m_play(m_menu.addItem("Reproducir", [this] { m_player.togglePlaying(); }))
-    , m_next(m_menu.addItem("Siguiente", [this] { m_player.next(); }))
-    , m_previous(m_menu.addItem("Anterior", [this] { m_player.previous(); }))
+    , m_play(m_menu.addItem(i18n::tr("Reproducir"), [this] { m_player.togglePlaying(); }))
+    , m_next(m_menu.addItem(i18n::tr("Siguiente"), [this] { m_player.next(); }))
+    , m_previous(m_menu.addItem(i18n::tr("Anterior"), [this] { m_player.previous(); }))
 {
     m_menu.setItemEnabled(m_title, false);
     m_menu.setItemMaximumWidth(m_title, kMenuTitleWidth);
@@ -42,7 +44,7 @@ void PlayerMenu::refresh()
     m_menu.setItemVisible(m_title, track != nullptr);
     if (track)
         m_menu.setItemText(m_title, track->artist.empty() ? track->title : track->title + " — " + track->artist);
-    m_menu.setItemText(m_play, m_player.isPlaying() ? "Pausar" : "Reproducir");
+    m_menu.setItemText(m_play, m_player.isPlaying() ? i18n::tr("Pausar") : i18n::tr("Reproducir"));
     for (const size_t index : {m_play, m_next, m_previous})
         m_menu.setItemEnabled(index, track != nullptr);
     m_menu.itemsChanged();
@@ -93,8 +95,8 @@ NowPlayingPanel::NowPlayingPanel(core::Player& player)
     , m_previous(addChild<IconButton>("previous", 36, 22))
     , m_play(addChild<IconButton>("play", 44, 28))
     , m_next(addChild<IconButton>("next", 36, 22))
-    , m_lyrics(addChild<ActionButton>("song", "Ver la letra", false))
-    , m_open(addChild<ActionButton>("up", "Abrir Apolo", false))
+    , m_lyrics(addChild<ActionButton>("song", i18n::tr("Ver la letra"), false))
+    , m_open(addChild<ActionButton>("up", i18n::tr("Abrir Music"), false))
 {
     m_seek->setName("panel-seek");
     m_previous->setName("panel-previous");
@@ -128,7 +130,7 @@ void NowPlayingPanel::refresh()
         button->setEnabled(track != nullptr);
     m_play->setGlyph(m_player.isPlaying() ? "pause" : "play");
     m_cover->setAlbum(track ? track->groupArtist() : "", track ? track->album : "", track ? track->cover : "");
-    m_title->setText(track ? track->title : "Nada en reproducción");
+    m_title->setText(track ? track->title : i18n::tr("Nada en reproducción"));
     m_artist->setText(track ? track->artist : "");
     if (const core::TrackId id = track ? track->id : 0; id != m_track) {
         m_track = id;
@@ -182,8 +184,8 @@ NowPlayingItem::NowPlayingItem(core::Player& player)
 {
     Menu& menu = m_menu.menu();
     menu.addSeparator();
-    menu.addItem(std::string("Abrir ") + version::kName, [this] { onOpenApplication(); });
-    menu.addItem("Salir", [] { Application::instance()->quit(); });
+    menu.addItem(std::string(i18n::tr("Abrir ")) + version::kName, [this] { onOpenApplication(); });
+    menu.addItem(i18n::tr("Salir"), [] { Application::instance()->quit(); });
     m_changed = player.changed.connect([this] { refresh(); });
     refresh();
 }

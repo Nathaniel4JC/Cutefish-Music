@@ -1,9 +1,13 @@
 #include "views/playerbar.h"
 
+#include "i18n.h"
+
 #include "core/player.h"
 
 #include "ui/cell_layout.h"
+#include "ui/color_id.h"
 #include "ui/color_provider.h"
+#include "ui/frame_client.h"
 #include "ui/painter.h"
 #include "ui/slider.h"
 #include "ui/theme.h"
@@ -18,8 +22,28 @@ namespace views {
 static constexpr double kMargin = 16;
 static constexpr double kPlateHeight = 64;
 static constexpr double kTransportWidth = 36 + 6 + 44 + 6 + 36;
+static constexpr double kLikeSize = 32;
+static constexpr double kLikeGap = 6;
+static constexpr double kLeftWidth = kTransportWidth + kLikeGap + kLikeSize;
 static constexpr double kVolumeWidth = 96;
-static constexpr double kRightWidth = 32 + 2 + 32 + 10 + 32 + 2 + kVolumeWidth;
+static constexpr double kControlsWidth = 32 + 2 + 32 + 10 + 32;
+static constexpr double kRightWidth = kControlsWidth + 2 + kVolumeWidth;
+static constexpr double kColumnGap = 16;
+// Por debajo de este ancho el control de volumen estorba: se oculta.
+static constexpr double kVolumeThreshold = 600;
+static constexpr double kShadowSigma = 5;
+// Esquinas más redondeadas para el panel flotante y su desenfoque inferior.
+static constexpr double kPanelRadius = 24;
+static constexpr double kBackdropBlur = 22;
+static constexpr double kBackdropSaturation = 1.4;
+// El velo del panel deja ver el contenido desenfocado que tiene debajo.
+static constexpr double kPanelTintAlpha = 0.68;
+// En reposo el panel rodea el área central con el mismo margen por los cuatro lados.
+static constexpr double kCollapsedPadding = (PlayerBar::kHeight - kPlateHeight) / 2;
+// Radio interior concéntrico con el exterior: el hueco mide lo mismo en las esquinas.
+static constexpr double kPlateRadius = kPanelRadius - kCollapsedPadding;
+// Constante de tiempo del despliegue al pasar el puntero, en segundos.
+static constexpr double kRevealTime = 0.07;
 
 SeekBar::SeekBar()
 {
@@ -112,7 +136,7 @@ public:
     void setOpen(bool open)
     {
         m_icon->setIconName(open ? "rp-down" : "rp-up");
-        setToolTip(open ? "Ocultar la letra" : "Ver la letra");
+        setToolTip(open ? i18n::tr("Ocultar la letra") : i18n::tr("Ver la letra"));
     }
 
 protected:
@@ -144,11 +168,46 @@ private:
     Icon* m_icon;
 };
 
+class PlayerBar::Revealer : public FrameClient
+{
+public:
+    Revealer(Window* window, PlayerBar* owner)
+        : FrameClient(window)
+        , m_owner(owner)
+    {
+    }
+
+    void wake()
+    {
+        if (!isTicking()) {
+            m_last = 0;
+            startTicking();
+        }
+    }
+
+protected:
+    void tick(uint64_t time) override
+    {
+        const double elapsed = m_last == 0 || time <= m_last ? 1.0 / 60 : double(time - m_last) / 1e9;
+        m_last = time;
+        const bool moving = m_owner->advance(1 - std::exp(-elapsed / kRevealTime));
+        if (!moving)
+            stopTicking();
+    }
+
+private:
+    PlayerBar* m_owner;
+    uint64_t m_last = 0;
+};
+
 PlayerBar::PlayerBar(core::Player& player)
     : m_player(player)
-    , m_previous(addChild<IconButton>("previous", 36, 22))
-    , m_play(addChild<IconButton>("play", 44, 28))
-    , m_next(addChild<IconButton>("next", 36, 22))
+    , m_leftZone(addChild<View>())
+    , m_rightZone(addChild<View>())
+    , m_previous(m_leftZone->addChild<IconButton>("previous", 36, 22))
+    , m_play(m_leftZone->addChild<IconButton>("play", 44, 28))
+    , m_next(m_leftZone->addChild<IconButton>("next", 36, 22))
+    , m_like(m_leftZone->addChild<LikeButton>(player.library(), kLikeSize, 18))
     , m_cover(addChild<CoverView>(6))
     , m_coverButton(addChild<CoverButton>())
     , m_title(addLabel(this, 13, 600))
@@ -157,14 +216,22 @@ PlayerBar::PlayerBar(core::Player& player)
     , m_elapsed(addLabel(this, 11))
     , m_remaining(addLabel(this, 11))
     , m_seek(addChild<SeekBar>())
-    , m_shuffle(addChild<IconButton>("shuffle", 32, 18))
-    , m_repeat(addChild<IconButton>("repeat", 32, 18))
-    , m_mute(addChild<IconButton>("volume", 32, 18))
-    , m_volume(addChild<Slider>())
+    , m_shuffle(m_rightZone->addChild<IconButton>("shuffle", 32, 18))
+    , m_repeat(m_rightZone->addChild<IconButton>("repeat", 32, 18))
+    , m_mute(m_rightZone->addChild<IconButton>("volume", 32, 18))
+    , m_volume(m_rightZone->addChild<Slider>())
 {
+    setName("player-bar");
+    // Vista con capa propia para que el toolkit desenfoque lo que queda debajo.
+    setLayered(true);
+    // Se despliega al pasar el puntero y se recoge al salir.
+    setTracksHover(true);
+    m_leftZone->setClipsChildren(true);
+    m_rightZone->setClipsChildren(true);
     m_previous->setName("previous");
     m_play->setName("play");
     m_next->setName("next");
+    m_like->setName("player-like");
     m_shuffle->setName("shuffle");
     m_repeat->setName("repeat");
     m_mute->setName("mute");
@@ -172,12 +239,12 @@ PlayerBar::PlayerBar(core::Player& player)
     m_coverButton->setName("cover");
     m_coverButton->setOpen(false);
     m_artistLink->setName("player-artist");
-    m_artistLink->setToolTip("Ir al artista");
+    m_artistLink->setToolTip(i18n::tr("Ir al artista"));
     m_artistLink->onClicked = [this] { onArtist(); };
     m_coverButton->onClicked = [this] { onCover(); };
-    m_previous->setToolTip("Anterior");
-    m_next->setToolTip("Siguiente");
-    m_shuffle->setToolTip("Aleatorio");
+    m_previous->setToolTip(i18n::tr("Anterior"));
+    m_next->setToolTip(i18n::tr("Siguiente"));
+    m_shuffle->setToolTip(i18n::tr("Aleatorio"));
 
     for (Label* label : {m_title, m_subtitle})
         label->setTextAlignment(Label::TextAlignment::Center);
@@ -203,6 +270,60 @@ PlayerBar::PlayerBar(core::Player& player)
     refresh();
 }
 
+PlayerBar::~PlayerBar() = default;
+
+void PlayerBar::setAvailableRect(const RectF& rect)
+{
+    if (m_availableRect == rect)
+        return;
+    m_availableRect = rect;
+    updateGeometry();
+}
+
+PlayerBar::Metrics PlayerBar::metrics() const
+{
+    Metrics m;
+    m.showVolume = m_availableRect.width >= kVolumeThreshold;
+    m.rightWidth = m.showVolume ? kRightWidth : kControlsWidth;
+    const double side = kMargin + std::max(kLeftWidth, m.rightWidth) + kColumnGap;
+    m.plateWidth = std::max(0.0, m_availableRect.width - 2 * side);
+    m.collapsedWidth = std::min(m_availableRect.width, m.plateWidth + 2 * kCollapsedPadding);
+    return m;
+}
+
+void PlayerBar::updateGeometry()
+{
+    const Metrics m = metrics();
+    const double expanded = std::max(0.0, m_availableRect.width);
+    const double width = m.collapsedWidth + (expanded - m.collapsedWidth) * m_expansion;
+    const double x = m_availableRect.x + (expanded - width) / 2;
+    const RectF target {std::round(x), m_availableRect.y, std::round(width), m_availableRect.height};
+    if (geometry() != target)
+        setGeometry(target);
+}
+
+bool PlayerBar::advance(double factor)
+{
+    const double target = m_wantExpanded ? 1.0 : 0.0;
+    if (m_expansion == target)
+        return false;
+    m_expansion += (target - m_expansion) * factor;
+    if (std::abs(m_expansion - target) < 0.002)
+        m_expansion = target;
+    updateGeometry();
+    return m_expansion != target;
+}
+
+void PlayerBar::hoverChanged()
+{
+    m_wantExpanded = isHovered();
+    if (!window())
+        return;
+    if (!m_revealer)
+        m_revealer = std::make_unique<Revealer>(window(), this);
+    m_revealer->wake();
+}
+
 void PlayerBar::setLyricsOpen(bool open)
 {
     m_coverButton->setOpen(open);
@@ -223,18 +344,19 @@ void PlayerBar::refresh()
     const core::Track* track = m_player.current();
     for (IconButton* button : {m_previous, m_play, m_next})
         button->setEnabled(track != nullptr);
+    m_like->setTrack(track ? track->id : 0);
     m_coverButton->setEnabled(track != nullptr);
     m_artistLink->setVisible(track && !track->groupArtist().empty());
     m_play->setGlyph(m_player.isPlaying() ? "pause" : "play");
-    m_play->setToolTip(m_player.isPlaying() ? "Pausar" : "Reproducir");
+    m_play->setToolTip(m_player.isPlaying() ? i18n::tr("Pausar") : i18n::tr("Reproducir"));
     m_shuffle->setChecked(m_player.shuffle());
     m_repeat->setGlyph(m_player.repeat() == core::Repeat::One ? "repeat-one" : "repeat");
     m_repeat->setChecked(m_player.repeat() != core::Repeat::Off);
-    m_repeat->setToolTip(m_player.repeat() == core::Repeat::Off       ? "Repetir: no"
-                                 : m_player.repeat() == core::Repeat::All ? "Repetir: todo"
-                                                                          : "Repetir: una canción");
+    m_repeat->setToolTip(m_player.repeat() == core::Repeat::Off       ? i18n::tr("Repetir: no")
+                                 : m_player.repeat() == core::Repeat::All ? i18n::tr("Repetir: todo")
+                                                                          : i18n::tr("Repetir: una canción"));
     m_mute->setGlyph(m_player.volume() > 0 ? "volume" : "muted");
-    m_mute->setToolTip(m_player.volume() > 0 ? "Silenciar" : "Activar sonido");
+    m_mute->setToolTip(m_player.volume() > 0 ? i18n::tr("Silenciar") : i18n::tr("Activar sonido"));
     if (!m_volume->isPressed())
         m_volume->setValue(m_player.volume());
 
@@ -244,8 +366,8 @@ void PlayerBar::refresh()
         m_subtitle->setText(track->artist + (track->album.empty() ? "" : " — " + track->album));
     } else {
         m_cover->setAlbum({}, {}, {});
-        m_title->setText("Nada en reproducción");
-        m_subtitle->setText("Haz doble clic en una canción");
+        m_title->setText(i18n::tr("Nada en reproducción"));
+        m_subtitle->setText(i18n::tr("Haz doble clic en una canción"));
     }
     // Otra canción: lo que se arrastraba ya no existe.
     if (const core::TrackId id = track ? track->id : 0; id != m_track) {
@@ -269,21 +391,31 @@ void PlayerBar::refreshTime()
 
 RectF PlayerBar::plateRect() const
 {
-    // Las dos columnas laterales iguales dejan la canción en el centro.
-    const double side = kMargin + std::max(kTransportWidth, kRightWidth) + 20;
-    const double width = std::min(620.0, std::max(0.0, geometry().width - 2 * side));
-    return {std::round((geometry().width - width) / 2), rounding::centeredStart(kHeight, kPlateHeight), width, kPlateHeight};
+    const Metrics m = metrics();
+    return {std::round((geometry().width - m.plateWidth) / 2),
+            rounding::centeredStart(geometry().height, kPlateHeight), m.plateWidth, kPlateHeight};
 }
 
 void PlayerBar::layout()
 {
-    const auto center = [](double size) { return rounding::centeredStart(kHeight, size); };
-    double x = kMargin;
-    m_previous->setGeometry({x, center(36), 36, 36});
-    m_play->setGeometry({x + 42, center(44), 44, 44});
-    m_next->setGeometry({x + 92, center(36), 36, 36});
-
+    if (geometry().width > 0 && geometry().height > 0)
+        setBackdrop({{localRect(), kPanelRadius}}, kBackdropBlur, kBackdropSaturation);
+    const double width = geometry().width;
+    const double height = geometry().height;
+    const auto centered = [height](double size) { return rounding::centeredStart(height, size); };
+    const Metrics m = metrics();
     const RectF plate = plateRect();
+    // Los controles laterales quedan recortados a las bandas a cada lado del
+    // área central: se revelan al ensancharse el panel, sin taparla.
+    m_leftZone->setGeometry({0, 0, std::max(0.0, plate.x), height});
+    m_rightZone->setGeometry({plate.right(), 0, std::max(0.0, width - plate.right()), height});
+
+    double x = kMargin;
+    m_previous->setGeometry({x, centered(36), 36, 36});
+    m_play->setGeometry({x + 42, centered(44), 44, 44});
+    m_next->setGeometry({x + 92, centered(36), 36, 36});
+    m_like->setGeometry({plate.x - kLikeGap - kLikeSize, centered(kLikeSize), kLikeSize, kLikeSize});
+
     m_cover->setGeometry({plate.x + 8, plate.y + 8, 48, 48});
     m_coverButton->setGeometry(m_cover->geometry());
     const double left = plate.x + 8 + 48 + 12;
@@ -291,26 +423,40 @@ void PlayerBar::layout()
     placeLabel(m_title, left, plate.y + 6, right - left, 18);
     placeLabel(m_subtitle, left, plate.y + 23, right - left, 17);
     m_artistLink->placeOver(m_subtitle, true);
-    static constexpr double kTimeWidth = 48;
+    const double available = std::max(0.0, right - left);
+    const double timeWidth = std::clamp(available * 0.26, 36.0, 48.0);
     const double timeY = plate.y + 41;
-    placeLabel(m_elapsed, left, timeY, kTimeWidth, 16);
-    placeLabel(m_remaining, right - kTimeWidth, timeY, kTimeWidth, 16);
-    m_seek->setGeometry({left + kTimeWidth, timeY, std::max(0.0, right - left - 2 * kTimeWidth), 16});
+    placeLabel(m_elapsed, left, timeY, timeWidth, 16);
+    placeLabel(m_remaining, right - timeWidth, timeY, timeWidth, 16);
+    m_seek->setGeometry({left + timeWidth, timeY, std::max(0.0, available - 2 * timeWidth), 16});
 
-    x = geometry().width - kMargin - kRightWidth;
-    m_shuffle->setGeometry({x, center(32), 32, 32});
-    m_repeat->setGeometry({x + 34, center(32), 32, 32});
-    m_mute->setGeometry({x + 76, center(32), 32, 32});
-    const double slider = std::ceil(m_volume->sizeHint().height);
-    m_volume->setGeometry({x + 110, center(slider), kVolumeWidth, slider});
+    if (m_volume->isVisible() != m.showVolume)
+        m_volume->setVisible(m.showVolume);
+    const double rightLocal = width - kMargin - m.rightWidth - plate.right();
+    m_shuffle->setGeometry({rightLocal, centered(32), 32, 32});
+    m_repeat->setGeometry({rightLocal + 34, centered(32), 32, 32});
+    m_mute->setGeometry({rightLocal + 76, centered(32), 32, 32});
+    if (m.showVolume) {
+        const double slider = std::ceil(m_volume->sizeHint().height);
+        m_volume->setGeometry({rightLocal + 110, centered(slider), kVolumeWidth, slider});
+    }
+}
+
+RectF PlayerBar::visualRect() const
+{
+    const double reach = Painter::shadowReach(kShadowSigma);
+    return localRect().adjusted(-reach, -reach, reach, reach);
 }
 
 void PlayerBar::paint(Painter& painter)
 {
-    painter.fillRect(localRect(), Theme::current().secondBackground);
-    painter.drawHorizontalLine(0, 0, geometry().width, color(ColorId::HeaderSeparator));
+    const Theme& theme = Theme::current();
+    // El fondo es semitransparente: deja pasar el desenfoque de setBackdrop.
+    painter.drawShadow(localRect(), kPanelRadius, kShadowSigma, color(ColorId::ToastShadow), {0, 1});
+    painter.drawRoundedRect(localRect(), {kPanelRadius, 0, Corners::Circular},
+                            theme.background.withAlpha(kPanelTintAlpha), 1, color(ColorId::HeaderSeparator));
     // La "pantalla" de iTunes.
-    painter.fillRoundedRect(plateRect(), 12, textAlphaColor(0.045));
+    painter.fillRoundedRect(plateRect(), kPlateRadius, textAlphaColor(0.045));
 }
 
 } // namespace views

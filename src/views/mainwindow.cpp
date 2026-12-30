@@ -1,5 +1,7 @@
 #include "views/mainwindow.h"
 
+#include "i18n.h"
+
 #include "core/backend.h"
 #include "core/onlinecovers.h"
 #include "core/player.h"
@@ -7,6 +9,7 @@
 #include "views/aboutdialog.h"
 #include "views/albumpage.h"
 #include "views/browserpage.h"
+#include "views/equalizerdialog.h"
 #include "views/lyricspage.h"
 #include "views/namedialog.h"
 #include "views/nowplaying.h"
@@ -23,8 +26,10 @@
 #include "ui/dialog_window.h"
 #include "ui/file_chooser.h"
 #include "ui/file_drop_area.h"
+#include "ui/header_button.h"
 #include "ui/keys.h"
 #include "ui/menu.h"
+#include "ui/navigation_buttons.h"
 #include "ui/painter.h"
 #include "ui/segmented_control.h"
 #include "ui/sidebar_divider.h"
@@ -41,7 +46,7 @@ using namespace cutefish::ui;
 
 namespace views {
 
-static constexpr double kHeaderHeight = 52;
+static constexpr double kHeaderHeight = kWindowHeaderHeight;
 // El de YouTube es más ancho: las sugerencias son largas.
 static constexpr double kOnlineSearchWidth = 300;
 static constexpr double kMinimumContentWidth = 560;
@@ -53,27 +58,32 @@ class HeaderRow : public View
 {
 public:
     HeaderRow()
-        : back(addChild<IconButton>("back", 30, 18))
+        : navigation(addChild<NavigationButtons>())
+        , back(navigation->back())
+        , forward(navigation->forward())
         , title(addLabel(this, 16, 600))
         , summary(addLabel(this, 12))
-        , add(addChild<IconButton>("add", 30, 18))
-        , search(addChild<SuggestingField>("Buscar"))
+        , add(addChild<HeaderButton>("add", 30))
+        , search(addChild<SuggestingField>(i18n::tr("Buscar")))
     {
         add->setName("add");
-        add->setToolTip("Añadir música");
+        add->setToolTip(i18n::tr("Añadir música"));
         back->setName("back");
-        back->setToolTip("Volver");
-        back->setVisible(false);
+        back->setToolTip(i18n::tr("Volver"));
+        forward->setVisible(false);
+        navigation->setVisible(false);
         summary->setColor(textAlpha(0.55));
         search->setName("search");
         search->setFill(textAlpha(0.06));
     }
 
     double sidebarWidth = 0;
-    IconButton* back;
+    NavigationButtons* navigation;
+    HeaderButton* back;
+    HeaderButton* forward;
     Label* title;
     Label* summary;
-    IconButton* add;
+    HeaderButton* add;
     SuggestingField* search;
     double searchWidth = 200;
 
@@ -82,9 +92,11 @@ protected:
     {
         const double height = geometry().height;
         double x = sidebarWidth + 20;
-        if (back->isVisible()) {
-            back->setGeometry({sidebarWidth + 10, rounding::centeredStart(height, 30), 30, 30});
-            x = sidebarWidth + 48;
+        if (navigation->isVisible()) {
+            const SizeF plate = navigation->sizeHint();
+            navigation->setGeometry({sidebarWidth + 10, rounding::centeredStart(height, plate.height), plate.width,
+                                     plate.height});
+            x = sidebarWidth + 10 + plate.width + 12;
         }
         double right = geometry().width - 16;
         if (search->isVisible()) {
@@ -100,47 +112,22 @@ protected:
     }
 };
 
-// Cierra la letra, sobre su fondo oscuro.
-class CloseLyricsButton : public Clickable
-{
-public:
-    CloseLyricsButton()
-        : m_icon(addChild<Icon>("rp-down", 18))
-    {
-        setName("close-lyrics");
-        setToolTip("Ocultar la letra");
-        m_icon->setColor(ColorRecipe(Color {255, 255, 255, 255}));
-    }
-
-protected:
-    void layout() override
-    {
-        const double place = rounding::centeredStart(geometry().width, 18);
-        m_icon->setGeometry({place, place, 18, 18});
-    }
-
-    void paint(Painter& painter) override
-    {
-        painter.fillEllipse(localRect(), Color {255, 255, 255, uint8_t(m_pressed ? 80 : m_hovered ? 60 : 36)});
-    }
-
-private:
-    Icon* m_icon;
-};
-
 // El encabezado de las páginas o, con la letra abierta, solo cómo cerrarla.
 class HeaderContent : public View
 {
 public:
     HeaderContent()
         : row(addChild<HeaderRow>())
-        , close(addChild<CloseLyricsButton>())
+        , close(addChild<HeaderButton>(std::string(), 30))
     {
+        close->setGlyph("chevron-down", 16);
+        close->setName("close-lyrics");
+        close->setToolTip(i18n::tr("Ocultar la letra"));
         close->setVisible(false);
     }
 
     HeaderRow* row;
-    CloseLyricsButton* close;
+    HeaderButton* close;
 
 protected:
     void layout() override
@@ -169,14 +156,14 @@ public:
         : m_icon(addChild<Icon>("rp-song", 56))
         , m_title(addLabel(this, 18, 600))
         , m_text(addLabel(this))
-        , folder(addChild<ActionButton>("folder", "Añadir carpeta…", true))
-        , files(addChild<ActionButton>("song", "Añadir archivos…", false))
+        , folder(addChild<ActionButton>("folder", i18n::tr("Añadir carpeta…"), true))
+        , files(addChild<ActionButton>("song", i18n::tr("Añadir archivos…"), false))
     {
         folder->setName("add-folder");
         files->setName("add-files");
         m_icon->setColor(textAlpha(0.25));
-        m_title->setText("Todavía no hay música");
-        m_text->setText("Elige dónde la guardas, o arrástrala hasta esta ventana.");
+        m_title->setText(i18n::tr("Todavía no hay música"));
+        m_text->setText(i18n::tr("Elige dónde la guardas, o arrástrala hasta esta ventana."));
         m_text->setColor(textAlpha(0.6));
         for (Label* label : {m_title, m_text})
             label->setTextAlignment(Label::TextAlignment::Center);
@@ -195,7 +182,8 @@ protected:
     void layout() override
     {
         const double width = geometry().width;
-        const double top = std::max(0.0, std::round((geometry().height - 200) / 2) - 20);
+        const double body = std::max(0.0, geometry().height - kWindowHeaderHeight);
+        const double top = kWindowHeaderHeight + std::max(0.0, std::round((body - 200) / 2) - 20);
         m_icon->setGeometry({rounding::centeredStart(width, 56), top, 56, 56});
         placeLabel(m_title, 0, top + 72, width, 26);
         placeLabel(m_text, 0, top + 102, width, 20);
@@ -213,8 +201,10 @@ class PageArea : public View
 protected:
     void layout() override
     {
+        // Las páginas ocupan todo el alto, por debajo de la barra superior, para
+        // que su contenido se desplace bajo ella y se desenfoque.
         for (const auto& page : children())
-            page->setGeometry({0, kHeaderHeight, geometry().width, std::max(0.0, geometry().height - kHeaderHeight)});
+            page->setGeometry({0, 0, geometry().width, geometry().height});
     }
 
     void paint(Painter& painter) override { painter.fillRect(localRect(), Theme::current().secondBackground); }
@@ -227,9 +217,9 @@ public:
         : m_owner(owner)
         , sidebar(addChild<SideBar>(kHeaderHeight))
         , pages(addChild<PageArea>())
+        , lyrics(addChild<LyricsPage>(player, backend))
         , bar(addChild<PlayerBar>(player))
         , divider(addChild<SidebarDivider>(SideBar::kMinimumWidth, SideBar::kMaximumWidth, SideBar::kDefaultWidth))
-        , lyrics(addChild<LyricsPage>(player, backend))
         , header(addChild<WindowHeader>(kHeaderHeight))
         , headerContent(header->setContent<HeaderContent>())
         , row(headerContent->row)
@@ -241,7 +231,7 @@ public:
         , onlinePage(pages->addChild<FilteredPage>(library, player,
                                                    std::vector<Column> {Column::Number, Column::Title, Column::Duration,
                                                                         Column::Artist, Column::Album},
-                                                   std::vector<std::string> {"Canciones", "Álbumes", "Artistas", "Playlists"}))
+                                                   std::vector<std::string> {i18n::tr("Canciones"), i18n::tr("Álbumes"), i18n::tr("Artistas"), i18n::tr("Playlists")}))
         , online(onlinePage->table())
         , albums(pages->addChild<AlbumGrid>())
         , album(pages->addChild<AlbumDetail>(library, player,
@@ -296,9 +286,9 @@ private:
 public:
     SideBar* sidebar;
     PageArea* pages;
+    LyricsPage* lyrics;
     PlayerBar* bar;
     SidebarDivider* divider;
-    LyricsPage* lyrics;
     WindowHeader* header;
     HeaderContent* headerContent;
     HeaderRow* row;
@@ -363,6 +353,14 @@ public:
         const core::Library& library = m_owner->m_library;
         if (destination.section == Section::Recent)
             return library.recentlyAdded();
+        if (destination.section == Section::Favourites) {
+            std::vector<core::TrackId> tracks;
+            for (const core::Track& track : library.tracks()) {
+                if (track.liked)
+                    tracks.push_back(track.id);
+            }
+            return tracks;
+        }
         if (isSavedOnline()) {
             std::vector<core::TrackId> tracks;
             for (const core::Track& track : library.tracks()) {
@@ -381,14 +379,15 @@ public:
     std::string titleText() const
     {
         switch (destination.section) {
-        case Section::Songs: return "Canciones";
-        case Section::Albums: return "Álbumes";
-        case Section::Artists: return "Artistas";
-        case Section::Genres: return "Géneros";
-        case Section::Recent: return "Añadidas hace poco";
+        case Section::Songs: return i18n::tr("Canciones");
+        case Section::Albums: return i18n::tr("Álbumes");
+        case Section::Artists: return i18n::tr("Artistas");
+        case Section::Genres: return i18n::tr("Géneros");
+        case Section::Recent: return i18n::tr("Añadidas hace poco");
+        case Section::Favourites: return i18n::tr("Favoritos");
         case Section::Online: return "YouTube";
-        case Section::Saved: return "Guardadas de YouTube";
-        case Section::Downloaded: return "Descargadas";
+        case Section::Saved: return i18n::tr("Guardadas de YouTube");
+        case Section::Downloaded: return i18n::tr("Descargadas");
         case Section::Playlist: break;
         }
         const core::Playlist* playlist = m_owner->m_library.playlist(destination.playlist);
@@ -408,16 +407,16 @@ public:
     void fillOnline(bool keepPosition)
     {
         const Results& found = results[size_t(filter)];
-        row->back->setVisible(false);
+        row->navigation->setVisible(false);
         row->search->setVisible(true);
         row->title->setText(titleText());
-        row->summary->setText(found.searching        ? "Buscando…"
+        row->summary->setText(found.searching        ? i18n::tr("Buscando…")
                               : found.tracks.empty() ? std::string()
                                                      : core::formatSummary(m_owner->m_library, found.tracks));
-        const std::string text = found.searching        ? "Buscando…"
+        const std::string text = found.searching        ? i18n::tr("Buscando…")
                                  : !found.error.empty() ? found.error
-                                 : onlineQuery.empty()  ? "Escribe arriba una canción o un artista"
-                                                        : "Sin resultados para «" + onlineQuery + "»";
+                                 : onlineQuery.empty()  ? i18n::tr("Escribe arriba una canción o un artista")
+                                                        : i18n::tr("Sin resultados para «") + onlineQuery + i18n::tr("»");
         onlinePage->setFiltersVisible(!onlineQuery.empty());
         onlinePage->setFilter(filter);
         if (filter == 0)
@@ -434,22 +433,22 @@ public:
         const Place& place = places.back();
         const core::Card& card = place.card;
         const std::string cover = m_owner->m_covers.find(card.coverUrl);
-        const std::string waiting = place.loading ? "Cargando…" : place.error;
-        row->back->setVisible(true);
+        const std::string waiting = place.loading ? i18n::tr("Cargando…") : place.error;
+        row->navigation->setVisible(true);
         row->search->setVisible(false);
         row->summary->setText({});
         if (card.kind == core::Card::Kind::Artist) {
-            row->title->setText("Artista");
+            row->title->setText(i18n::tr("Artista"));
             if (place.collecting)
-                row->summary->setText("Reuniendo sus discos…");
+                row->summary->setText(i18n::tr("Reuniendo sus discos…"));
             else if (!place.tracks.empty())
                 row->summary->setText(core::formatSummary(m_owner->m_library, place.tracks));
             artist->setArtist(card.title, card.subtitle, cover);
             artist->setPlayable(!place.tracks.empty());
             FilteredPage* content = artist->content();
             content->setFilter(place.filter);
-            static constexpr const char* kEmpty[] = {"No hay canciones", "No hay álbumes", "No hay playlists",
-                                                     "No hay artistas parecidos"};
+            static const char* const kEmpty[] = {i18n::tr("No hay canciones"), i18n::tr("No hay álbumes"), i18n::tr("No hay playlists"),
+                                                     i18n::tr("No hay artistas parecidos")};
             const std::string text = waiting.empty() ? kEmpty[place.filter] : waiting;
             if (place.filter == 0)
                 content->showTracks(place.tracks, text, keepPosition);
@@ -457,14 +456,14 @@ public:
                 content->showCards(cardItems(place.cards[size_t(place.filter) - 1]), text, keepPosition);
             showPage(artist);
         } else {
-            row->title->setText(card.kind == core::Card::Kind::Album ? "Álbum" : "Playlist");
+            row->title->setText(card.kind == core::Card::Kind::Album ? i18n::tr("Álbum") : i18n::tr("Playlist"));
             core::Album shown;
             shown.title = card.title;
             shown.artist = place.artist.title;
             shown.genre = card.subtitle;
             shown.cover = cover;
             shown.tracks = place.tracks;
-            collection->table()->setEmptyText(waiting.empty() ? "No hay canciones" : waiting);
+            collection->table()->setEmptyText(waiting.empty() ? i18n::tr("No hay canciones") : waiting);
             collection->setAlbum(shown, keepPosition);
             showPage(collection);
         }
@@ -482,10 +481,10 @@ public:
         const core::Library& library = m_owner->m_library;
         const std::string& query = row->search->text();
         const std::vector<core::TrackId> tracks = core::filterTracks(library, source(), query);
-        row->back->setVisible(false);
+        row->navigation->setVisible(false);
         row->search->setVisible(true);
         row->title->setText(titleText());
-        row->summary->setText(library.isImporting() ? core::formatSummary(library, tracks) + " · Leyendo música…"
+        row->summary->setText(library.isImporting() ? core::formatSummary(library, tracks) + i18n::tr(" · Leyendo música…")
                                                     : core::formatSummary(library, tracks));
         if (library.tracks().empty() && !library.isImporting() && destination.section != Section::Playlist
             && !isSavedOnline()) {
@@ -498,7 +497,7 @@ public:
         switch (destination.section) {
         case Section::Albums: {
             std::vector<core::Album> groups = core::groupAlbums(library, tracks);
-            row->summary->setText(std::to_string(groups.size()) + (groups.size() == 1 ? " álbum" : " álbumes"));
+            row->summary->setText(std::to_string(groups.size()) + (groups.size() == 1 ? i18n::tr(" álbum") : i18n::tr(" álbumes")));
             albums->setAlbums(std::move(groups), keepPosition);
             showPage(albums);
             break;
@@ -515,19 +514,21 @@ public:
         case Section::Downloaded:
             onlinePage->setFiltersVisible(false);
             onlinePage->showTracks(tracks,
-                                   !query.empty() ? "Sin resultados para «" + query + "»"
+                                   !query.empty() ? i18n::tr("Sin resultados para «") + query + i18n::tr("»")
                                    : destination.section == Section::Saved
-                                           ? "Busca una canción en YouTube y pulsa + para guardarla aquí"
-                                           : "Pulsa la nube de una canción guardada para tenerla sin conexión",
+                                           ? i18n::tr("Busca una canción en YouTube y pulsa + para guardarla aquí")
+                                           : i18n::tr("Pulsa la nube de una canción guardada para tenerla sin conexión"),
                                    keepPosition);
             showPage(onlinePage);
             break;
         default:
-            songs->setEmptyText(!query.empty()          ? "Sin resultados para «" + query + "»"
-                                : library.isImporting() ? "Leyendo música…"
+            songs->setEmptyText(!query.empty()          ? i18n::tr("Sin resultados para «") + query + i18n::tr("»")
+                                : library.isImporting() ? i18n::tr("Leyendo música…")
+                                : destination.section == Section::Favourites
+                                        ? i18n::tr("Aún no tienes favoritos")
                                 : destination.section == Section::Playlist
-                                        ? "Haz clic derecho en una canción y elige «Añadir a la lista»"
-                                        : "No hay canciones");
+                                        ? i18n::tr("Haz clic derecho en una canción y elige «Añadir a la lista»")
+                                        : i18n::tr("No hay canciones"));
             songs->setTracks(tracks, keepPosition);
             showPage(songs);
         }
@@ -538,22 +539,28 @@ protected:
     void layout() override
     {
         const double width = geometry().width;
-        const double bodyHeight = std::max(0.0, geometry().height - PlayerBar::kHeight);
+        const double height = geometry().height;
         const double widest = std::clamp(width - kMinimumContentWidth, SideBar::kMinimumWidth, SideBar::kMaximumWidth);
         const double left = std::min(sidebarWidth, widest);
-        sidebar->setGeometry({0, 0, left, bodyHeight});
-        pages->setGeometry({left, 0, std::max(0.0, width - left), bodyHeight});
-        bar->setGeometry({0, bodyHeight, width, PlayerBar::kHeight});
+        // La barra lateral y las páginas ocupan todo el alto de la ventana.
+        sidebar->setGeometry({0, 0, left, height});
+        pages->setGeometry({left, 0, std::max(0.0, width - left), height});
+        lyrics->setGeometry({0, 0, width, height});
+        // El panel de reproducción flota sobre el contenido, con márgenes.
+        const double contentWidth = std::max(0.0, width - left);
+        const double barWidth = std::min(std::max(0.0, contentWidth - 2 * PlayerBar::kFloatingMargin), 920.0);
+        const double barX = left + std::round((contentWidth - barWidth) / 2);
+        const double barY = height - PlayerBar::kFloatingMargin - PlayerBar::kHeight;
+        bar->setAvailableRect({barX, barY, barWidth, PlayerBar::kHeight});
         header->setGeometry({0, 0, width, kHeaderHeight});
-        lyrics->setGeometry({0, 0, width, bodyHeight});
-        shield->setGeometry({0, kHeaderHeight, width, std::max(0.0, geometry().height - kHeaderHeight)});
+        shield->setGeometry({0, kHeaderHeight, width, std::max(0.0, height - kHeaderHeight)});
         suggestions->setGeometry({width - 16 - kOnlineSearchWidth, kHeaderHeight - 4, kOnlineSearchWidth, suggestions->height()});
         row->sidebarWidth = left;
         row->requestLayout();
         divider->setSidebarWidth(left);
-        divider->setGeometry({left - SidebarDivider::kWidth / 2, 0, SidebarDivider::kWidth, bodyHeight});
+        divider->setGeometry({left - SidebarDivider::kWidth / 2, 0, SidebarDivider::kWidth, height});
         // El contenido opaco tapa el desenfoque fuera de la barra lateral.
-        m_owner->m_window.setBackgroundBlur({0, 0, width, geometry().height}, Theme::current().windowRadius);
+        m_owner->m_window.setBackgroundBlur({0, 0, width, height}, Theme::current().windowRadius);
     }
 };
 
@@ -567,7 +574,7 @@ MainWindow::MainWindow(core::Library& library, core::Player& player, core::Backe
     m_window.setTitle(version::kName);
     m_window.setMinimumSize({820, 520});
     m_window.resize({1100, 700});
-    m_window.setRestoresSize("reproductor");
+    m_window.setRestoresSize("cutefish-music");
 
     auto dropArea = std::make_unique<FileDropArea>();
     dropArea->filter = [](const std::string& url) { return cutefish::base::url::isLocalFile(url); };
@@ -666,6 +673,10 @@ MainWindow::MainWindow(core::Library& library, core::Player& player, core::Backe
     addShortcuts();
 
     m_libraryChanged = library.changed.connect([this] { libraryChanged(); });
+    m_likesChanged = library.likedChanged.connect([this](core::TrackId) {
+        if (m_root->destination.section == Section::Favourites && m_root->places.empty() && !m_root->isAlbumOpen())
+            m_root->fill(true);
+    });
     m_importFinished = library.importFinished.connect([this](const core::ImportResult& result) { importFinished(result); });
     m_coverChanged = library.coverChanged.connect([this](const std::string&) {
         if (!m_coverDelay.isActive())
@@ -673,7 +684,7 @@ MainWindow::MainWindow(core::Library& library, core::Player& player, core::Backe
     });
     m_downloadsFinished = downloads.finished.connect([this](const core::Downloads::Result& result) { downloadsFinished(result); });
     m_playbackFailed = player.failed.connect([this](const core::Track& track) {
-        m_toast->show("No se pudo reproducir «" + track.title + "»");
+        m_toast->show(i18n::tr("No se pudo reproducir «") + track.title + i18n::tr("»"));
     });
     m_playerChanged = player.changed.connect([this] {
         for (TrackTable* table : tables())
@@ -703,7 +714,7 @@ void MainWindow::open(const Destination& destination)
         const bool online = destination.section == Section::Online;
         hideSuggestions();
         m_root->row->searchWidth = online ? kOnlineSearchWidth : 200;
-        m_root->row->search->setPlaceholder(online ? "Buscar en YouTube" : "Buscar");
+        m_root->row->search->setPlaceholder(online ? i18n::tr("Buscar en YouTube") : i18n::tr("Buscar"));
         m_root->row->search->setText(online ? m_root->onlineQuery : std::string());
     }
     m_root->fill();
@@ -721,9 +732,9 @@ void MainWindow::openAlbum(const core::Album& album)
 {
     m_root->openedAlbum = album;
     m_root->album->setAlbum(album, false);
-    m_root->row->back->setVisible(true);
+    m_root->row->navigation->setVisible(true);
     m_root->row->search->setVisible(false);
-    m_root->row->title->setText("Álbumes");
+    m_root->row->title->setText(i18n::tr("Álbumes"));
     m_root->row->summary->setText({});
     m_root->row->requestLayout();
     m_root->showPage(m_root->album);
@@ -859,7 +870,7 @@ void MainWindow::placeLoaded(int id, const cutefish::base::json::Value& result, 
             if (const std::string name = result["name"].toString(); !name.empty())
                 card.title = name;
             const std::string subscribers = result["subscribers"].toString();
-            card.subtitle = subscribers.empty() ? std::string() : subscribers + " suscriptores";
+            card.subtitle = subscribers.empty() ? std::string() : subscribers + i18n::tr(" suscriptores");
             place.cards = {core::readCards(result["albums"]), core::readCards(result["playlists"]),
                            core::readCards(result["similar"])};
             // El canal solo enseña unas pocas; el resto está en sus discos.
@@ -936,7 +947,7 @@ void MainWindow::playArtistOf(core::TrackId id)
                        if (alive.expired() || queue != m_player.queueNumber())
                            return;
                        if (!error.empty()) {
-                           m_toast->show("Solo sonará esta canción. " + error);
+                           m_toast->show(i18n::tr("Solo sonará esta canción. ") + error);
                            return;
                        }
                        Tracks tracks = core::addOnlineTracks(m_library, result["tracks"]);
@@ -1069,10 +1080,10 @@ void MainWindow::downloadsFinished(const core::Downloads::Result& result)
 {
     std::string text;
     if (result.downloaded > 0)
-        text = countText(result.downloaded, "canción descargada", "canciones descargadas");
+        text = countText(result.downloaded, i18n::tr("canción descargada"), i18n::tr("canciones descargadas"));
     if (result.failed > 0) {
-        text += (text.empty() ? "" : ". ") + std::string("No se pudieron descargar ")
-                + countText(result.failed, "canción", "canciones") + ": " + result.error;
+        text += (text.empty() ? "" : ". ") + std::string(i18n::tr("No se pudieron descargar "))
+                + countText(result.failed, i18n::tr("canción"), i18n::tr("canciones")) + ": " + result.error;
     }
     m_toast->show(text, Toast::Short);
 }
@@ -1081,11 +1092,11 @@ void MainWindow::importFinished(const core::ImportResult& result)
 {
     if (!result.requested)
         return;
-    std::string text = result.added == 0 ? "No hay canciones nuevas"
-                       : result.added == 1 ? "Se añadió 1 canción"
-                                           : "Se añadieron " + std::to_string(result.added) + " canciones";
+    std::string text = result.added == 0 ? i18n::tr("No hay canciones nuevas")
+                       : result.added == 1 ? i18n::tr("Se añadió 1 canción")
+                                           : i18n::tr("Se añadieron ") + std::to_string(result.added) + i18n::tr(" canciones");
     if (result.failed > 0)
-        text += ". No se pudieron leer " + countText(result.failed, "archivo", "archivos");
+        text += i18n::tr(". No se pudieron leer ") + countText(result.failed, "archivo", "archivos");
     m_toast->show(text, Toast::Short);
 }
 
@@ -1093,10 +1104,10 @@ void MainWindow::chooseMusic(bool folders)
 {
     m_chooser = std::make_unique<FileChooser>(&m_window);
     m_chooser->setMode(folders ? FileChooser::Mode::OpenFolder : FileChooser::Mode::OpenFiles);
-    m_chooser->setTitle(folders ? "Añadir carpeta" : "Añadir archivos");
-    m_chooser->setAcceptLabel("Añadir");
+    m_chooser->setTitle(folders ? i18n::tr("Añadir carpeta") : i18n::tr("Añadir archivos"));
+    m_chooser->setAcceptLabel(i18n::tr("Añadir"));
     if (!folders)
-        m_chooser->setFilters({{"Música", {}, {"audio/*"}}, {"Todos los archivos", {"*"}, {}}});
+        m_chooser->setFilters({{i18n::tr("Música"), {}, {"audio/*"}}, {i18n::tr("Todos los archivos"), {"*"}, {}}});
     m_chooser->setCurrentFolder(cutefish::base::paths::userDirectory(cutefish::base::paths::UserDirectory::Music));
     m_chooser->onAccepted = [this](const std::vector<std::string>& paths, const std::string&) { m_library.import(paths); };
     m_chooser->open();
@@ -1104,19 +1115,19 @@ void MainWindow::chooseMusic(bool folders)
 
 void MainWindow::fillLibraryMenu(Menu& menu)
 {
-    menu.addItem("Añadir carpeta…", [this] { chooseMusic(true); }, "Ctrl+O");
-    menu.addItem("Añadir archivos…", [this] { chooseMusic(false); }, "Ctrl+Shift+O");
-    menu.addItem("Nueva lista…", [this] { newPlaylist({}); }, "Ctrl+N");
+    menu.addItem(i18n::tr("Añadir carpeta…"), [this] { chooseMusic(true); }, "Ctrl+O");
+    menu.addItem(i18n::tr("Añadir archivos…"), [this] { chooseMusic(false); }, "Ctrl+Shift+O");
+    menu.addItem(i18n::tr("Nueva lista…"), [this] { newPlaylist({}); }, "Ctrl+N");
     if (m_library.folders().empty())
         return;
     menu.addSeparator();
-    menu.addItem("Buscar cambios en las carpetas", [this] { m_library.rescan(true); });
-    Menu* folders = menu.addSubmenu("Quitar carpeta");
+    menu.addItem(i18n::tr("Buscar cambios en las carpetas"), [this] { m_library.rescan(true); });
+    Menu* folders = menu.addSubmenu(i18n::tr("Quitar carpeta"));
     for (const std::string& folder : m_library.folders()) {
         folders->addItem(folder, [this, folder] {
-            confirm("¿Quitar la carpeta?",
-                    "Sus canciones saldrán de la biblioteca y de tus listas. Los archivos de " + folder + " no se borran.",
-                    "Quitar", [this, folder] { m_library.removeFolder(folder); });
+            confirm(i18n::tr("¿Quitar la carpeta?"),
+                    i18n::tr("Sus canciones saldrán de la biblioteca y de tus listas. Los archivos de ") + folder + i18n::tr(" no se borran."),
+                    i18n::tr("Quitar"), [this, folder] { m_library.removeFolder(folder); });
         });
     }
 }
@@ -1130,14 +1141,14 @@ void MainWindow::showAddMenu()
 
 void MainWindow::newPlaylist(const Tracks& tracks)
 {
-    m_nameDialog = std::make_unique<NameDialog>(&m_window, "Nueva lista", std::string(), "Crear");
+    m_nameDialog = std::make_unique<NameDialog>(&m_window, i18n::tr("Nueva lista"), std::string(), i18n::tr("Crear"));
     m_nameDialog->onAccepted = [this, tracks](const std::string& name) {
         const core::PlaylistId id = m_library.createPlaylist(name, tracks);
         // Con canciones se sigue donde se estaba, para elegir más.
         if (tracks.empty())
             open({Section::Playlist, id});
         else
-            m_toast->show("«" + name + "»: " + countText(tracks.size(), "canción", "canciones"), Toast::Short);
+            m_toast->show("«" + name + i18n::tr("»: ") + countText(tracks.size(), i18n::tr("canción"), i18n::tr("canciones")), Toast::Short);
     };
     m_nameDialog->show();
 }
@@ -1147,7 +1158,7 @@ void MainWindow::renamePlaylist(core::PlaylistId id)
     const core::Playlist* playlist = m_library.playlist(id);
     if (!playlist)
         return;
-    m_nameDialog = std::make_unique<NameDialog>(&m_window, "Cambiar nombre", playlist->name, "Guardar");
+    m_nameDialog = std::make_unique<NameDialog>(&m_window, i18n::tr("Cambiar nombre"), playlist->name, i18n::tr("Guardar"));
     m_nameDialog->onAccepted = [this, id](const std::string& name) { m_library.renamePlaylist(id, name); };
     m_nameDialog->show();
 }
@@ -1157,7 +1168,7 @@ void MainWindow::removePlaylist(core::PlaylistId id)
     const core::Playlist* playlist = m_library.playlist(id);
     if (!playlist)
         return;
-    confirm("¿Eliminar «" + playlist->name + "»?", "Las canciones siguen en la biblioteca.", "Eliminar",
+    confirm(i18n::tr("¿Eliminar «") + playlist->name + i18n::tr("»?"), i18n::tr("Las canciones siguen en la biblioteca."), i18n::tr("Eliminar"),
             [this, id] { m_library.removePlaylist(id); });
 }
 
@@ -1167,16 +1178,16 @@ void MainWindow::addToPlaylist(core::PlaylistId id, const Tracks& tracks)
     const core::Playlist* playlist = m_library.playlist(id);
     if (!playlist)
         return;
-    m_toast->show(added == 0 ? "Ya estaba en «" + playlist->name + "»"
-                             : countText(added, "canción añadida", "canciones añadidas") + " a «" + playlist->name + "»",
+    m_toast->show(added == 0 ? i18n::tr("Ya estaba en «") + playlist->name + i18n::tr("»")
+                             : countText(added, i18n::tr("canción añadida"), i18n::tr("canciones añadidas")) + i18n::tr(" a «") + playlist->name + i18n::tr("»"),
                   Toast::Short);
 }
 
 void MainWindow::saveOnline(const Tracks& tracks)
 {
     m_library.saveOnline(tracks);
-    m_toast->show(tracks.size() == 1 ? "Guardada en la biblioteca"
-                                     : countText(tracks.size(), "canción", "canciones") + " en la biblioteca",
+    m_toast->show(tracks.size() == 1 ? i18n::tr("Guardada en la biblioteca")
+                                     : countText(tracks.size(), i18n::tr("canción"), i18n::tr("canciones")) + i18n::tr(" en la biblioteca"),
                   Toast::Short);
 }
 
@@ -1203,13 +1214,13 @@ void MainWindow::addOnlineItems(Menu& menu, const Tracks& tracks)
         (track->isDownloaded() ? downloaded : track->offline ? waiting : online).push_back(id);
     }
     if (!unsaved.empty())
-        menu.addItem("Guardar en la biblioteca", [this, unsaved] { saveOnline(unsaved); });
+        menu.addItem(i18n::tr("Guardar en la biblioteca"), [this, unsaved] { saveOnline(unsaved); });
     if (!online.empty())
-        menu.addItem("Descargar", [this, online] { m_library.setOffline(online, true); });
+        menu.addItem(i18n::tr("Descargar"), [this, online] { m_library.setOffline(online, true); });
     if (!waiting.empty())
-        menu.addItem("Cancelar la descarga", [this, waiting] { m_library.setOffline(waiting, false); });
+        menu.addItem(i18n::tr("Cancelar la descarga"), [this, waiting] { m_library.setOffline(waiting, false); });
     if (!downloaded.empty())
-        menu.addItem("Borrar la descarga", [this, downloaded] { m_library.setOffline(downloaded, false); });
+        menu.addItem(i18n::tr("Borrar la descarga"), [this, downloaded] { m_library.setOffline(downloaded, false); });
 }
 
 void MainWindow::showPlaylistMenu(core::PlaylistId id, PointF position)
@@ -1219,41 +1230,41 @@ void MainWindow::showPlaylistMenu(core::PlaylistId id, PointF position)
         return;
     m_contextMenu = std::make_unique<Menu>();
     const Tracks tracks = playlist->tracks;
-    const size_t play = m_contextMenu->addItem("Reproducir", [this, tracks] { m_player.play(tracks, 0); });
-    const size_t shuffle = m_contextMenu->addItem("Reproducir en modo aleatorio", [this, tracks] { m_player.playShuffled(tracks); });
+    const size_t play = m_contextMenu->addItem(i18n::tr("Reproducir"), [this, tracks] { m_player.play(tracks, 0); });
+    const size_t shuffle = m_contextMenu->addItem(i18n::tr("Reproducir en modo aleatorio"), [this, tracks] { m_player.playShuffled(tracks); });
     m_contextMenu->setItemEnabled(play, !tracks.empty());
     m_contextMenu->setItemEnabled(shuffle, !tracks.empty());
     addOnlineItems(*m_contextMenu, tracks);
     m_contextMenu->addSeparator();
-    m_contextMenu->addItem("Cambiar nombre…", [this, id] { renamePlaylist(id); });
-    m_contextMenu->addItem("Eliminar lista…", [this, id] { removePlaylist(id); });
+    m_contextMenu->addItem(i18n::tr("Cambiar nombre…"), [this, id] { renamePlaylist(id); });
+    m_contextMenu->addItem(i18n::tr("Eliminar lista…"), [this, id] { removePlaylist(id); });
     m_contextMenu->popup(&m_window, position);
 }
 
 void MainWindow::addTrackItems(Menu& menu, const Tracks& tracks)
 {
-    menu.addItem("Reproducir a continuación", [this, tracks] { m_player.playNext(tracks); });
+    menu.addItem(i18n::tr("Reproducir a continuación"), [this, tracks] { m_player.playNext(tracks); });
     if (const core::Track* track = tracks.size() == 1 ? m_library.track(tracks[0]) : nullptr;
         track && !track->groupArtist().empty()) {
-        menu.addItem("Reproducir solo a este artista", [this, id = tracks[0]] { playArtistOf(id); });
-        menu.addItem("Ir al artista", [this, id = tracks[0]] { openArtistOf(id); });
+        menu.addItem(i18n::tr("Reproducir solo a este artista"), [this, id = tracks[0]] { playArtistOf(id); });
+        menu.addItem(i18n::tr("Ir al artista"), [this, id = tracks[0]] { openArtistOf(id); });
     }
     menu.addSeparator();
     addOnlineItems(menu, tracks);
-    Menu* lists = menu.addSubmenu("Añadir a la lista");
-    lists->addItem("Nueva lista…", [this, tracks] { newPlaylist(tracks); });
+    Menu* lists = menu.addSubmenu(i18n::tr("Añadir a la lista"));
+    lists->addItem(i18n::tr("Nueva lista…"), [this, tracks] { newPlaylist(tracks); });
     if (!m_library.playlists().empty())
         lists->addSeparator();
     for (const core::Playlist& playlist : m_library.playlists())
         lists->addItem(playlist.name, [this, tracks, id = playlist.id] { addToPlaylist(id, tracks); });
     if (m_root->destination.section == Section::Playlist && m_root->places.empty())
-        menu.addItem("Quitar de esta lista", [this, tracks] { removeTracks(tracks); });
+        menu.addItem(i18n::tr("Quitar de esta lista"), [this, tracks] { removeTracks(tracks); });
     Tracks saved = tracks;
     std::erase_if(saved, [this](core::TrackId id) { return !m_library.track(id) || !m_library.track(id)->isSaved(); });
     if (saved.empty())
         return;
     menu.addSeparator();
-    menu.addItem("Quitar de la biblioteca…", [this, saved] { removeFromLibrary(saved); });
+    menu.addItem(i18n::tr("Quitar de la biblioteca…"), [this, saved] { removeFromLibrary(saved); });
 }
 
 void MainWindow::showTracksMenu(const Tracks& tracks, PointF position)
@@ -1261,8 +1272,8 @@ void MainWindow::showTracksMenu(const Tracks& tracks, PointF position)
     if (tracks.empty())
         return;
     m_contextMenu = std::make_unique<Menu>();
-    m_contextMenu->addItem("Reproducir", [this, tracks] { m_player.play(tracks, 0); });
-    m_contextMenu->addItem("Reproducir en modo aleatorio", [this, tracks] { m_player.playShuffled(tracks); });
+    m_contextMenu->addItem(i18n::tr("Reproducir"), [this, tracks] { m_player.play(tracks, 0); });
+    m_contextMenu->addItem(i18n::tr("Reproducir en modo aleatorio"), [this, tracks] { m_player.playShuffled(tracks); });
     addTrackItems(*m_contextMenu, tracks);
     m_contextMenu->popup(&m_window, position);
 }
@@ -1283,10 +1294,10 @@ void MainWindow::removeFromLibrary(const Tracks& tracks)
         const core::Track* track = m_library.track(id);
         return track && track->isDownloaded();
     });
-    confirm("¿Quitar " + countText(tracks.size(), "canción", "canciones") + "?",
-            std::string("Saldrán de la biblioteca y de tus listas. ")
-                    + (downloaded ? "Se borrarán las descargas de YouTube, pero no tus archivos." : "Los archivos no se borran."),
-            "Quitar",
+    confirm(i18n::tr("¿Quitar ") + countText(tracks.size(), i18n::tr("canción"), i18n::tr("canciones")) + "?",
+            std::string(i18n::tr("Saldrán de la biblioteca y de tus listas. "))
+                    + (downloaded ? i18n::tr("Se borrarán las descargas de YouTube, pero no tus archivos.") : i18n::tr("Los archivos no se borran.")),
+            i18n::tr("Quitar"),
             [this, tracks] { m_library.removeTracks(tracks); });
 }
 
@@ -1295,7 +1306,7 @@ void MainWindow::confirm(const std::string& title, const std::string& text, cons
 {
     m_confirm = std::make_unique<ConfirmDialog>(&m_window, title, text);
     m_confirm->setConfirmText(action);
-    m_confirm->setCancelText("Cancelar");
+    m_confirm->setCancelText(i18n::tr("Cancelar"));
     m_confirm->setDestructive(true);
     m_confirm->onAccepted = std::move(accepted);
     m_confirm->show();
@@ -1305,6 +1316,26 @@ void MainWindow::showAbout()
 {
     m_about = std::make_unique<AboutDialog>(&m_window);
     m_about->show();
+}
+
+void MainWindow::showEqualizer()
+{
+    m_equalizer = std::make_unique<EqualizerDialog>(
+            &m_window, m_player, equalizerPresets,
+            [this](const std::vector<core::EqualizerPreset>& presets) {
+                equalizerPresets = presets;
+                if (onEqualizerPresets)
+                    onEqualizerPresets(presets);
+            });
+    m_equalizer->show();
+}
+
+void MainWindow::toggleEqualizer()
+{
+    if (m_equalizer && m_equalizer->isOpen())
+        m_equalizer->close();
+    else
+        showEqualizer();
 }
 
 void MainWindow::updateTitle()
@@ -1324,45 +1355,47 @@ void MainWindow::buildMenu()
     m_menu = std::make_unique<Menu>();
     Menu* application = m_menu->addSubmenu(version::kName);
     application->setRole(MenuRole::Application);
-    application->addItem(std::string("Acerca de ") + version::kName, [this] { showAbout(); });
+    application->addItem(std::string(i18n::tr("Acerca de ")) + version::kName, [this] { showAbout(); });
     application->addSeparator();
-    application->setItemKeyEquivalent(application->addItem("Salir", [] { Application::instance()->quit(); }), "q",
+    application->setItemKeyEquivalent(application->addItem(i18n::tr("Salir"), [] { Application::instance()->quit(); }), "q",
                                       ControlModifier);
 
     // Se llena al abrirse: las carpetas cambian.
-    Menu* file = m_menu->addSubmenu("Archivo");
+    Menu* file = m_menu->addSubmenu(i18n::tr("Archivo"));
     file->onAboutToShow = [this, file] {
         file->clear();
         fillLibraryMenu(*file);
     };
 
-    Menu* controls = m_menu->addSubmenu("Controles");
-    controls->setItemKeyEquivalent(controls->addItem("Reproducir o pausar", [this] { m_player.togglePlaying(); }), "Space",
+    Menu* controls = m_menu->addSubmenu(i18n::tr("Controles"));
+    controls->setItemKeyEquivalent(controls->addItem(i18n::tr("Reproducir o pausar"), [this] { m_player.togglePlaying(); }), "Space",
                                    NoModifier);
-    controls->setItemKeyEquivalent(controls->addItem("Siguiente", [this] { m_player.next(); }), "Right", ControlModifier);
-    controls->setItemKeyEquivalent(controls->addItem("Anterior", [this] { m_player.previous(); }), "Left", ControlModifier);
+    controls->setItemKeyEquivalent(controls->addItem(i18n::tr("Siguiente"), [this] { m_player.next(); }), "Right", ControlModifier);
+    controls->setItemKeyEquivalent(controls->addItem(i18n::tr("Anterior"), [this] { m_player.previous(); }), "Left", ControlModifier);
     controls->addSeparator();
-    const size_t shuffle = controls->addItem("Aleatorio", [this] { m_player.setShuffle(!m_player.shuffle()); });
-    controls->addItem("Cambiar repetición", [this] { m_player.cycleRepeat(); });
-    controls->addItem("Silenciar", [this] { m_root->bar->toggleMute(); });
+    const size_t shuffle = controls->addItem(i18n::tr("Aleatorio"), [this] { m_player.setShuffle(!m_player.shuffle()); });
+    controls->addItem(i18n::tr("Cambiar repetición"), [this] { m_player.cycleRepeat(); });
+    controls->addItem(i18n::tr("Silenciar"), [this] { m_root->bar->toggleMute(); });
     controls->addSeparator();
-    const size_t notify = controls->addItem("Avisar al cambiar de canción", [this] {
+    const size_t notify = controls->addItem(i18n::tr("Avisar al cambiar de canción"), [this] {
         if (onNotifies)
             onNotifies(!notifies());
     });
+    controls->setItemKeyEquivalent(controls->addItem(i18n::tr("Ecualizador"), [this] { showEqualizer(); }), "e",
+                                   ControlModifier | ShiftModifier);
     controls->onAboutToShow = [this, controls, shuffle, notify] {
         controls->setItemChecked(shuffle, m_player.shuffle());
         controls->setItemChecked(notify, notifies && notifies());
     };
 
-    Menu* view = m_menu->addSubmenu("Visualización");
-    view->setItemKeyEquivalent(view->addItem("Letra de la canción", [this] { toggleLyrics(); }), "l", ControlModifier);
+    Menu* view = m_menu->addSubmenu(i18n::tr("Visualización"));
+    view->setItemKeyEquivalent(view->addItem(i18n::tr("Letra de la canción"), [this] { toggleLyrics(); }), "l", ControlModifier);
     view->addSeparator();
-    static constexpr std::pair<const char*, Section> kSections[] = {
-        {"Canciones", Section::Songs}, {"Álbumes", Section::Albums},           {"Artistas", Section::Artists},
-        {"Géneros", Section::Genres},  {"Añadidas hace poco", Section::Recent},
-        {"Buscar en YouTube", Section::Online}, {"Guardadas de YouTube", Section::Saved},
-        {"Descargadas", Section::Downloaded},
+    static const std::pair<const char*, Section> kSections[] = {
+        {i18n::tr("Canciones"), Section::Songs}, {i18n::tr("Álbumes"), Section::Albums},           {i18n::tr("Artistas"), Section::Artists},
+        {i18n::tr("Géneros"), Section::Genres},  {i18n::tr("Añadidas hace poco"), Section::Recent},
+        {i18n::tr("Buscar en YouTube"), Section::Online}, {i18n::tr("Guardadas de YouTube"), Section::Saved},
+        {i18n::tr("Descargadas"), Section::Downloaded}, {i18n::tr("Favoritos"), Section::Favourites},
     };
     char digit = '1';
     for (const auto& [text, section] : kSections)
@@ -1385,6 +1418,7 @@ void MainWindow::addShortcuts()
             m_root->row->search->setFocus(FocusReason::Keyboard);
     });
     m_window.addShortcut(ControlModifier, key::letter('l'), [this] { toggleLyrics(); });
+    m_window.addShortcut(ControlModifier | ShiftModifier, key::letter('e'), [this] { toggleEqualizer(); });
     m_window.addShortcut(NoModifier, key::Space, [this] { m_player.togglePlaying(); });
     m_window.addShortcut(ControlModifier, key::Right, [this] { m_player.next(); });
     m_window.addShortcut(ControlModifier, key::Left, [this] { m_player.previous(); });
@@ -1397,7 +1431,8 @@ void MainWindow::addShortcuts()
             setSearch({});
     });
     static constexpr Section kSections[] = {Section::Songs, Section::Albums, Section::Artists, Section::Genres,
-                                            Section::Recent, Section::Online, Section::Saved, Section::Downloaded};
+                                            Section::Recent, Section::Online, Section::Saved, Section::Downloaded,
+                                            Section::Favourites};
     for (uint32_t i = 0; i < std::size(kSections); ++i)
         m_window.addShortcut(ControlModifier, uint32_t('1') + i, [this, i] { open({kSections[i]}); });
 }

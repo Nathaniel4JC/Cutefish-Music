@@ -1,5 +1,7 @@
 #include "views/lyricspage.h"
 
+#include "i18n.h"
+
 #include "core/backend.h"
 #include "core/player.h"
 
@@ -562,6 +564,7 @@ LyricsPage::LyricsPage(core::Player& player, core::Backend& backend)
     , m_backend(backend)
     , m_backdrop(addChild<ImageView>())
     , m_cover(addChild<CoverView>(14))
+    , m_like(addChild<LikeButton>(player.library(), 36, 22, true))
     , m_title(addWhiteLabel(this, 20, 700))
     , m_artist(addWhiteLabel(this, 15, 400, 0.7))
     , m_text(addChild<LyricsText>())
@@ -571,6 +574,7 @@ LyricsPage::LyricsPage(core::Player& player, core::Backend& backend)
 {
     setName("lyrics");
     m_message->setName("lyrics-message");
+    m_like->setName("lyrics-like");
     m_backdrop->setFillMode(ImageView::FillMode::PreserveAspectCrop);
     // La letra se mueve encima sin volver a dibujarlo.
     m_backdrop->setLayered(true);
@@ -621,6 +625,7 @@ void LyricsPage::refresh()
         return;
     }
     m_cover->setAlbum(track->groupArtist(), track->album, track->cover);
+    m_like->setTrack(track->id);
     m_title->setText(track->title);
     m_artist->setText(track->artist);
     updateBackdrop(*track);
@@ -637,7 +642,7 @@ void LyricsPage::requestLyrics(const core::Track& track)
     const int request = ++m_request;
     m_text->setLyrics({});
     m_source->setText({});
-    showMessage("Buscando la letra…");
+    showMessage(i18n::tr("Buscando la letra…"));
     m_backend.call("lyrics", core::lyricsParams(track),
                    [this, request, alive = std::weak_ptr(m_alive)](const cutefish::base::json::Value& result,
                                                                    const std::string& error) {
@@ -646,12 +651,12 @@ void LyricsPage::requestLyrics(const core::Track& track)
                        core::Lyrics lyrics = core::parseLyrics(result);
                        if (!error.empty()) {
                            m_failed = true;
-                           showMessage("No se pudo buscar la letra", error);
+                           showMessage(i18n::tr("No se pudo buscar la letra"), error);
                        } else if (lyrics.lines.empty()) {
-                           showMessage("Esta canción no tiene letra disponible");
+                           showMessage(i18n::tr("Esta canción no tiene letra disponible"));
                        } else {
                            showMessage({});
-                           m_source->setText("Letra de " + lyrics.source);
+                           m_source->setText(i18n::tr("Letra de ") + lyrics.source);
                            m_text->setPosition(m_player.position(), m_player.isPlaying());
                            m_text->setLyrics(std::move(lyrics));
                        }
@@ -694,6 +699,7 @@ void LyricsPage::layout()
     m_cover->setGeometry({margin, top, side, side});
     placeLabel(m_title, margin, top + side + 18, side, 28);
     placeLabel(m_artist, margin, top + side + 46, side, 22);
+    m_like->setGeometry({std::round(margin + (side - 36) / 2), top + side + 76, 36, 36});
 
     const double left = margin + side + margin;
     const double room = std::max(0.0, width - left - margin);

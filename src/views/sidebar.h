@@ -18,6 +18,8 @@ enum class Section {
     Artists,
     Genres,
     Recent,
+    // Canciones marcadas con «me gusta».
+    Favourites,
     // De YouTube: la búsqueda, las de la biblioteca y las que no necesitan internet.
     Online,
     Saved,

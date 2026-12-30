@@ -1,5 +1,7 @@
 #include "core/locallibrary.h"
 
+#include "i18n.h"
+
 #include "core/tagreader.h"
 
 #include "base/event_loop.h"
@@ -52,6 +54,9 @@ CREATE TABLE IF NOT EXISTS playlist_tracks (
     UNIQUE (playlist, track)
 );
 CREATE INDEX IF NOT EXISTS playlist_tracks_track ON playlist_tracks(track);
+CREATE TABLE IF NOT EXISTS likes (
+    track INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE
+);
 )";
 
 // Las canciones de YouTube, cuya ruta en la tabla es "youtube:" y su
@@ -115,7 +120,7 @@ private:
     void bindOne(int index, int value) { sqlite3_bind_int(m_statement, index, value); }
     void bindOne(int index, int64_t value) { sqlite3_bind_int64(m_statement, index, value); }
 
-    void report() const { std::fprintf(stderr, "reproductor: biblioteca: %s\n", sqlite3_errmsg(m_database)); }
+    void report() const { std::fprintf(stderr, "cutefish-music: biblioteca: %s\n", sqlite3_errmsg(m_database)); }
 
     sqlite3* m_database;
     sqlite3_stmt* m_statement = nullptr;
@@ -167,7 +172,7 @@ LocalLibrary::LocalLibrary(const std::string& database, std::string coverDirecto
         const std::string reason = message ? message : sqlite3_errmsg(m_database);
         sqlite3_free(message);
         sqlite3_close(m_database);
-        throw std::runtime_error("No se puede abrir la biblioteca " + database + ": " + reason);
+        throw std::runtime_error(i18n::tr("No se puede abrir la biblioteca ") + database + ": " + reason);
     }
     sqlite3_busy_timeout(m_database, 3000);
     execute("PRAGMA journal_mode = WAL");
@@ -191,7 +196,7 @@ void LocalLibrary::execute(const char* sql)
 {
     char* message = nullptr;
     if (sqlite3_exec(m_database, sql, nullptr, nullptr, &message) != SQLITE_OK)
-        std::fprintf(stderr, "reproductor: biblioteca: %s\n", message ? message : "error desconocido");
+        std::fprintf(stderr, "cutefish-music: biblioteca: %s\n", message ? message : i18n::tr("error desconocido"));
     sqlite3_free(message);
 }
 
@@ -240,6 +245,21 @@ void LocalLibrary::storeCover(const std::string& url, const std::string& path)
         Statement(m_database, "UPDATE tracks SET cover = ? WHERE cover_url = ?").bind(path, url).next();
 }
 
+void LocalLibrary::storeLiked(TrackId id, bool liked)
+{
+    const auto found = m_rows.find(id);
+    if (found == m_rows.end() || m_tracks[found->second].liked == liked)
+        return;
+    {
+        Transaction transaction(this);
+        if (liked)
+            Statement(m_database, "INSERT OR REPLACE INTO likes (track) VALUES (?)").bind(id).next();
+        else
+            Statement(m_database, "DELETE FROM likes WHERE track = ?").bind(id).next();
+    }
+    m_tracks[found->second].liked = liked;
+}
+
 TrackId LocalLibrary::insertOnline(TrackId id)
 {
     const Track* found = track(id);
@@ -258,6 +278,8 @@ TrackId LocalLibrary::insertOnline(TrackId id)
             .next();
     const TrackId saved = int(sqlite3_last_insert_rowid(m_database));
     m_saved[found->videoId] = saved;
+    if (found->liked)
+        Statement(m_database, "INSERT OR REPLACE INTO likes (track) VALUES (?)").bind(saved).next();
     return saved;
 }
 
@@ -329,7 +351,7 @@ static void detectAlbumArtists(std::vector<Track>& tracks)
             // Que siga un separador: "Ana" no es la de "Anabel".
             return artist.starts_with(lead) && (artist.size() == lead.size() || std::string_view(" ,;&/(").find(artist[lead.size()]) != std::string_view::npos);
         });
-        const std::string name = guests ? shortest->artist : "Varios artistas";
+        const std::string name = guests ? shortest->artist : i18n::tr("Varios artistas");
         for (Track* track : disc)
             track->albumArtist = name;
     }
@@ -340,7 +362,8 @@ void LocalLibrary::reload()
     std::vector<Track> tracks;
     std::vector<std::pair<int64_t, TrackId>> added;
     Statement select(m_database, "SELECT id, title, artist, album, genre, number, year, duration, disc, album_artist,"
-                                 " path, cover, added, video, cover_url, offline, file"
+                                 " path, cover, added, video, cover_url, offline, file,"
+                                 " EXISTS(SELECT 1 FROM likes WHERE likes.track = tracks.id)"
                                  " FROM tracks WHERE hidden = 0");
     while (select.next()) {
         Track track;
@@ -358,6 +381,7 @@ void LocalLibrary::reload()
         track.videoId = select.text(13);
         track.coverUrl = select.text(14);
         track.offline = select.integer(15) != 0;
+        track.liked = select.integer(17) != 0;
         track.path = select.text(track.isOnline() ? 16 : 10);
         added.emplace_back(select.integer(12), track.id);
         tracks.push_back(std::move(track));
@@ -371,11 +395,11 @@ void LocalLibrary::reload()
     for (size_t i = 0; i < tracks.size(); ++i) {
         Track& track = tracks[i];
         if (track.artist.empty())
-            track.artist = track.albumArtist.empty() ? "Artista desconocido" : track.albumArtist;
+            track.artist = track.albumArtist.empty() ? i18n::tr("Artista desconocido") : track.albumArtist;
         if (track.album.empty())
-            track.album = "Álbum desconocido";
+            track.album = i18n::tr("Álbum desconocido");
         if (track.genre.empty())
-            track.genre = "Sin género";
+            track.genre = i18n::tr("Sin género");
         order.push_back({{foldText(track.groupArtist()), foldText(track.album), track.disc, track.number, foldText(track.title)}, i});
     }
     std::ranges::sort(order);

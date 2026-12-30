@@ -1,5 +1,7 @@
 #include "views/widgets.h"
 
+#include "i18n.h"
+
 #include "ui/cell_layout.h"
 #include "ui/color_provider.h"
 #include "ui/painter.h"
@@ -142,6 +144,79 @@ void IconButton::paint(Painter& painter)
 {
     if (isEnabled() && (m_hovered || m_pressed))
         painter.fillEllipse(localRect(), textAlphaColor(m_pressed ? 0.14 : 0.07));
+}
+
+LikeButton::LikeButton(core::Library& library, double size, double iconSize, bool onDark)
+    : m_library(library)
+    , m_icon(addChild<Icon>("rp-heart", iconSize))
+    , m_size(size)
+    , m_iconSize(iconSize)
+    , m_onDark(onDark)
+    , m_likedChanged(library.likedChanged.connect([this](core::TrackId) { refresh(); }))
+    , m_changed(library.changed.connect([this] { refresh(); }))
+{
+    if (onDark)
+        m_idleColor = ColorRecipe(Color::rgb(0xFFFFFF).withAlpha(0.88));
+    setCursorShape(CursorShape::Pointer);
+    onClicked = [this] {
+        if (m_track != 0 && m_library.track(m_track))
+            m_library.setLiked(m_track, !isLiked());
+    };
+    refresh();
+}
+
+void LikeButton::setTrack(core::TrackId track)
+{
+    m_track = track;
+    refresh();
+}
+
+bool LikeButton::isLiked() const
+{
+    const core::Track* track = m_track != 0 ? m_library.track(m_track) : nullptr;
+    return track && track->liked;
+}
+
+void LikeButton::refresh()
+{
+    const core::Track* track = m_track != 0 ? m_library.track(m_track) : nullptr;
+    const bool liked = track && track->liked;
+    m_icon->setIconName(liked ? "rp-heart-filled" : "rp-heart");
+    m_icon->setColor(liked ? m_likedColor : m_idleColor);
+    setToolTip(liked ? i18n::tr("Quitar me gusta") : i18n::tr("Me gusta"));
+    setEnabled(track != nullptr);
+    if (onChanged)
+        onChanged();
+    requestPaint();
+}
+
+void LikeButton::setColors(std::optional<ColorRecipe> idle, std::optional<ColorRecipe> liked)
+{
+    m_idleColor = std::move(idle);
+    m_likedColor = std::move(liked);
+    refresh();
+}
+
+void LikeButton::layout()
+{
+    m_icon->setGeometry({rounding::centeredStart(m_size, m_iconSize), rounding::centeredStart(m_size, m_iconSize),
+                         m_iconSize, m_iconSize});
+}
+
+void LikeButton::paint(Painter& painter)
+{
+    if (!isEnabled() || !(m_hovered || m_pressed))
+        return;
+    if (m_onDark)
+        painter.fillEllipse(localRect(), Color {255, 255, 255, uint8_t(m_pressed ? 64 : 34)});
+    else
+        painter.fillEllipse(localRect(), textAlphaColor(m_pressed ? 0.14 : 0.07));
+}
+
+void LikeButton::enabledChanged()
+{
+    Clickable::enabledChanged();
+    setOpacity(isEnabled() ? 1 : 0.35);
 }
 
 ActionButton::ActionButton(const std::string& glyph, const std::string& text, bool prominent)

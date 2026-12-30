@@ -12,6 +12,7 @@ import 'dao/lyrics_store.dart';
 import 'dao/stream_dao.dart';
 import 'dao/ytm_dao.dart';
 import 'dto/stream_dto.dart';
+import 'i18n.dart';
 import 'dto/track_dto.dart';
 
 /// Lo que el reproductor puede pedir. Cada método recibe y devuelve JSON.
@@ -72,7 +73,7 @@ class Service {
             params['url'] as String, params['path'] as String);
         return const {};
       default:
-        throw ArgumentError('Método desconocido: $method');
+        throw ArgumentError(tr('Método desconocido: {}', [method]));
     }
   }
 
@@ -144,17 +145,17 @@ class Service {
 
 /// El motivo de un fallo, para mostrárselo al usuario.
 String describeError(Object error) => switch (error) {
-      FileSystemException() => 'No se pudo guardar el archivo',
-      SocketException() || http.ClientException() => 'Sin conexión a internet',
-      TimeoutException() => 'El servidor tarda demasiado en responder',
+      FileSystemException() => tr('No se pudo guardar el archivo'),
+      SocketException() || http.ClientException() => tr('Sin conexión a internet'),
+      TimeoutException() => tr('El servidor tarda demasiado en responder'),
       ArtistNotFoundException(:final name) =>
-        'No se encontró a «$name» en YouTube',
+        tr('No se encontró a «{}» en YouTube', [name]),
       StreamRefusedException(isAgeGate: true) =>
-        'YouTube pide confirmar la edad',
+        tr('YouTube pide confirmar la edad'),
       StreamRefusedException(isBotCheck: true) =>
-        'YouTube pide iniciar sesión; prueba más tarde',
+        tr('YouTube pide iniciar sesión; prueba más tarde'),
       StreamRefusedException(:final reason) when reason.isNotEmpty => reason,
       InnerTubeHttpException(:final status) =>
-        'YouTube respondió con el error $status',
-      _ => 'YouTube no dio una respuesta válida',
+        tr('YouTube respondió con el error {}', [status]),
+      _ => tr('YouTube no dio una respuesta válida'),
     };

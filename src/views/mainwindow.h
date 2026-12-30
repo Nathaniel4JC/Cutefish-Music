@@ -2,6 +2,7 @@
 
 #include "core/catalog.h"
 #include "core/downloads.h"
+#include "core/equalizer.h"
 #include "views/sidebar.h"
 
 #include "base/timer.h"
@@ -27,6 +28,7 @@ class Player;
 namespace views {
 
 class AboutDialog;
+class EqualizerDialog;
 class NameDialog;
 class PlayerMenu;
 class TrackTable;
@@ -48,12 +50,18 @@ public:
     void openCard(const core::Card& card);
     void setSearch(const std::string& text);
     void showAbout();
+    void showEqualizer();
+    void toggleEqualizer();
     // Trae la ventana al frente con la letra abierta.
     void showLyrics();
 
     // Los avisos de cada canción, que se encienden y apagan desde el menú.
     std::function<bool()> notifies;
     std::function<void(bool notifies)> onNotifies;
+
+    // Presets propios del ecualizador, que guarda la sesión.
+    std::vector<core::EqualizerPreset> equalizerPresets;
+    std::function<void(const std::vector<core::EqualizerPreset>& presets)> onEqualizerPresets;
 
 private:
     class Root;
@@ -128,6 +136,7 @@ private:
     std::unique_ptr<cutefish::ui::ConfirmDialog> m_confirm;
     std::unique_ptr<NameDialog> m_nameDialog;
     std::unique_ptr<AboutDialog> m_about;
+    std::unique_ptr<EqualizerDialog> m_equalizer;
     std::unique_ptr<cutefish::ui::Toast> m_toast;
     Root* m_root;
     // Espera a que se deje de escribir.
@@ -140,6 +149,7 @@ private:
     int m_lastPlace = 0;
     std::shared_ptr<char> m_alive = std::make_shared<char>();
     cutefish::base::Subscription m_libraryChanged;
+    cutefish::base::Subscription m_likesChanged;
     cutefish::base::Subscription m_playerChanged;
     cutefish::base::Subscription m_importFinished;
     cutefish::base::Subscription m_playbackFailed;

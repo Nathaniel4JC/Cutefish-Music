@@ -64,6 +64,12 @@ const Track* SampleLibrary::ownTrack(TrackId id) const
     return id >= 1 && size_t(id) <= m_tracks.size() ? &m_tracks[size_t(id) - 1] : nullptr;
 }
 
+void SampleLibrary::storeLiked(TrackId id, bool liked)
+{
+    if (id >= 1 && size_t(id) <= m_tracks.size())
+        m_tracks[size_t(id) - 1].liked = liked;
+}
+
 std::vector<TrackId> SampleLibrary::recentlyAdded() const
 {
     std::vector<TrackId> ids = allTracks();

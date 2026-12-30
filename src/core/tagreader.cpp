@@ -1,5 +1,7 @@
 #include "core/tagreader.h"
 
+#include "i18n.h"
+
 #include "base/file.h"
 
 #include <taglib/audioproperties.h>
@@ -61,7 +63,7 @@ static void fillFromName(Track& track, const fs::path& path)
         track.artist = name.substr(0, dash);
         name.erase(0, dash + 3);
     }
-    track.title = name.empty() ? "Sin título" : name;
+    track.title = name.empty() ? i18n::tr("Sin título") : name;
 }
 
 TagReader::TagReader(std::string coverDirectory)

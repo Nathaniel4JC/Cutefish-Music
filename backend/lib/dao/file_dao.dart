@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../dto/stream_dto.dart';
+import '../i18n.dart';
 import 'adts.dart';
 import 'stream_dao.dart';
 
@@ -38,7 +39,7 @@ class FileDao {
     ];
     // Without its end, the song would be saved cut.
     if (!playlist.contains('#EXT-X-ENDLIST')) {
-      throw const FormatException('La lista HLS está incompleta');
+      throw FormatException(tr('La lista HLS está incompleta'));
     }
     final track = AdtsTrack();
     for (var i = 0; i < segments.length; i += _parallel) {
@@ -47,7 +48,7 @@ class FileDao {
           await Future.wait(group.map((url) => _get(url, audio.headers)));
       parts.forEach(track.addSegment);
     }
-    if (track.isEmpty) throw const FormatException('La canción está vacía');
+    if (track.isEmpty) throw FormatException(tr('La canción está vacía'));
     await _write(path, track.takeM4a());
   }
 

@@ -37,6 +37,8 @@ struct Track
     std::string coverUrl;
     // Se quiere tener descargada.
     bool offline = false;
+    // Favorita (me gusta).
+    bool liked = false;
 
     bool isOnline() const { return !videoId.empty(); }
     bool isDownloaded() const { return isOnline() && !path.empty(); }
@@ -90,6 +92,9 @@ public:
     TrackId addOnline(Track track);
     // La carátula de `url` ya está en el archivo `path`.
     void setCover(const std::string& url, const std::string& path);
+    // Marca o desmarca una canción como favorita. Las de YouTube sin guardar
+    // solo lo recuerdan durante esta sesión.
+    void setLiked(TrackId id, bool liked);
 
     // Guarda las de YouTube que aún no lo estén; se escuchan con internet.
     virtual void saveOnline(const std::vector<TrackId>& tracks) = 0;
@@ -130,12 +135,15 @@ public:
     cutefish::base::Signal<ImportResult> importFinished;
     // Llegó la carátula de esta dirección.
     cutefish::base::Signal<std::string> coverChanged;
+    // Cambió el «me gusta» de esta canción.
+    cutefish::base::Signal<TrackId> likedChanged;
 
 protected:
     virtual const Track* ownTrack(TrackId id) const = 0;
     // La guardada con este identificador de YouTube, o nada.
     virtual const Track* savedTrack(const std::string& videoId) const = 0;
     virtual void storeCover(const std::string& url, const std::string& path) = 0;
+    virtual void storeLiked(TrackId id, bool liked) = 0;
 
 private:
     std::unordered_map<TrackId, Track> m_online;

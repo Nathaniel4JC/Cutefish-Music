@@ -221,6 +221,30 @@ void Player::setVolume(double volume)
     changed.emit();
 }
 
+void Player::setEqualizerBand(size_t band, double gain)
+{
+    Equalizer candidate;
+    candidate.setGains(m_equalizer.gains());
+    candidate.setGain(band, gain);
+    if (candidate.gains() == m_equalizer.gains())
+        return;
+    setEqualizerGains(candidate.gains());
+}
+
+void Player::setEqualizerGains(const std::array<double, Equalizer::kBands>& gains)
+{
+    if (gains == m_equalizer.gains())
+        return;
+    m_equalizer.setGains(gains);
+    m_engine->setEqualizer(m_equalizer);
+    equalizerChanged.emit();
+}
+
+void Player::resetEqualizer()
+{
+    setEqualizerGains({});
+}
+
 void Player::shuffleAfterCurrent()
 {
     std::swap(m_queue.front(), m_queue[m_index]);

@@ -1,36 +1,39 @@
-# apolo-backend
+# cutefish-music-backend
 
-El servicio de YouTube Music de Apolo Cutefish. Es un programa sin ventana que
-la aplicación abre al buscar por primera vez y que termina con ella. Recibe
-pedidos por la entrada estándar y contesta por la salida, un objeto JSON por
-línea:
+[Español](README.es.md)
+
+The YouTube Music service for Music (cutefish-music). It is a windowless program that
+the application starts the first time you search and that exits with it. It
+receives requests on standard input and replies on standard output, one JSON
+object per line:
 
     {"id": 1, "method": "search", "params": {"query": "soda stereo"}}
     {"id": 1, "result": {"tracks": [...]}}
 
-| Método   | Parámetros                             | Resultado        |
-|----------|----------------------------------------|------------------|
-| `search` | `query` y `kind`: nada, `album`, `artist` o `playlist` | `tracks`, o `cards` con `kind` |
-| `artist` | `id`, o `name` si no se conoce         | `id`, `name`, `subscribers`, `thumbs`, `tracks`, y las tarjetas `albums`, `playlists` y `similar` |
-| `artistSongs` | los de `artist`                   | `tracks`: las más escuchadas y las de sus discos |
-| `collection` | `id` y `kind`: `album` o `playlist` | `title`, `subtitle`, `artists`, `thumbs` y `tracks` |
-| `suggest` | `query`                               | `texts`: formas de terminar lo escrito |
-| `lyrics` | los de `stream` y `album`; `id` vacío si es del disco | `synced`, `byWord`, `source` y `lines` (ver `lyrics_store.dart`), o nada si no hay letra |
-| `stream` | `id`, `title`, `artists`, `duration`   | `url` para mpv   |
-| `download` | los de `stream` y `path`             | nada: deja el `.m4a` en `path`    |
-| `cover`  | `url`, `path`                          | nada: deja la imagen en `path`    |
+| Method   | Parameters                             | Result        |
+|----------|----------------------------------------|---------------|
+| `search` | `query` and `kind`: none, `album`, `artist` or `playlist` | `tracks`, or `cards` with `kind` |
+| `artist` | `id`, or `name` if unknown              | `id`, `name`, `subscribers`, `thumbs`, `tracks`, and the `albums`, `playlists` and `similar` cards |
+| `artistSongs` | same as `artist`                   | `tracks`: most popular songs and songs from their albums |
+| `collection` | `id` and `kind`: `album` or `playlist` | `title`, `subtitle`, `artists`, `thumbs` and `tracks` |
+| `suggest` | `query`                                | `texts`: completions for what was typed |
+| `lyrics` | same as `stream` and `album`; empty `id` if from disk | `synced`, `byWord`, `source` and `lines` (see `lyrics_store.dart`), or nothing if no lyrics |
+| `stream` | `id`, `title`, `artists`, `duration`    | `url` for mpv   |
+| `download` | same as `stream` plus `path`          | nothing: leaves the `.m4a` at `path`    |
+| `cover`  | `url`, `path`                           | nothing: leaves the image at `path`    |
 
-Una tarjeta lleva `kind`, `id`, `title`, `subtitle` y `thumbs`.
+A card contains `kind`, `id`, `title`, `subtitle` and `thumbs`.
 
-Si algo falla, en lugar de `result` llega `error` con el motivo.
+If something fails, an `error` with the reason is sent instead of `result`.
 
-## Origen
+## Language
 
-`lib/dao` y `lib/dto` vienen de Apolo Music (commit 94c6a11), que a su vez se
-basa en [ytm-rs](https://github.com/grapedjuice/aeri) (hoy aeri), de grapedjuice; ambos son GPL-3.0. Cambian `innertube_dao.dart`, que
-recibe la carpeta de caché en vez de pedírsela a Flutter, y `lyrics_dao.dart`, sin
-traducción ni letras de la comunidad. Son propios de este
-proyecto `catalog_dao.dart`, que reúne los temas de un artista, `lyrics_store.dart`, que guarda las letras, `file_dao.dart`, que guarda canciones y carátulas, y `adts.dart`, que
-arma el `.m4a` con los trozos de AAC que entrega YouTube.
+Error messages and the YouTube metadata language (`hl`) follow `CUTEFISH_MUSIC_LANG` (or `APOLO_LANG`)
+(`en` by default, `es` for Spanish), set by the main application.
 
-No usa una API oficial: puede dejar de funcionar si YouTube cambia algo.
+## Origin
+
+`lib/dao` and `lib/dto` come from Apolo Music (commit 94c6a11), which in turn is
+based on [ytm-rs](https://github.com/grapedjuice/aeri) (now aeri), by grapedjuice; both are GPL-3.0. `innertube_dao.dart` changes to receive the cache directory instead of asking Flutter for it, and `lyrics_dao.dart` drops translation and community lyrics. Original to this project are `catalog_dao.dart`, which gathers an artist's songs, `lyrics_store.dart`, which stores lyrics, `file_dao.dart`, which saves songs and covers, and `adts.dart`, which builds the `.m4a` from the AAC chunks delivered by YouTube.
+
+It does not use an official API: it may stop working if YouTube changes something.

@@ -7,6 +7,7 @@
 #include <vector>
 
 namespace cutefish::ui {
+class HeaderBackdrop;
 class ListView;
 }
 
@@ -31,6 +32,9 @@ public:
     // `keepPosition` si son los mismos, con cambios.
     void setItems(std::vector<Item> items, bool keepPosition);
     void setEmptyText(const std::string& text);
+    // Alto de las barras fijas sobre la cuadrícula, desde la que se desplaza.
+    void setTopInset(double inset);
+    double topInset() const { return m_topInset; }
 
     std::function<void(size_t index)> onOpened;
     std::function<void(size_t index, cutefish::ui::PointF windowPosition)> onMenu;
@@ -47,7 +51,9 @@ private:
     std::vector<Item> m_items;
     size_t m_columns = 1;
     cutefish::ui::ListView* m_list;
+    cutefish::ui::HeaderBackdrop* m_backdrop;
     cutefish::ui::Label* m_empty;
+    double m_topInset = kWindowHeaderHeight;
 };
 
 } // namespace views

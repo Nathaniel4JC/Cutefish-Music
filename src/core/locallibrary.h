@@ -46,6 +46,7 @@ protected:
     const Track* ownTrack(TrackId id) const override;
     const Track* savedTrack(const std::string& videoId) const override;
     void storeCover(const std::string& url, const std::string& path) override;
+    void storeLiked(TrackId id, bool liked) override;
 
 private:
     struct Stamp

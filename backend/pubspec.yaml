@@ -1,5 +1,5 @@
-name: apolo_backend
-description: Servicio de YouTube Music de Apolo Cutefish.
+name: cutefish_music_backend
+description: Servicio de YouTube Music de Music (cutefish-music).
 publish_to: none
 version: 0.1.0
 

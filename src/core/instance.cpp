@@ -11,8 +11,8 @@ using namespace std::chrono_literals;
 
 namespace core {
 
-static constexpr const char* kName = "io.github.RicardoSync.ApoloCutefish";
-static constexpr const char* kPath = "/io/github/RicardoSync/ApoloCutefish";
+static constexpr const char* kName = "org.cutefish.Music";
+static constexpr const char* kPath = "/org/cutefish/Music";
 static constexpr const char* kInterface = "org.freedesktop.Application";
 static constexpr int kAttempts = 5;
 

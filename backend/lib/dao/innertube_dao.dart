@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+import '../i18n.dart';
+
 /// InnerTube WEB_REMIX HTTP transport DAO (ported from ytm-rs/src/ytmapi.rs).
 class InnerTubeDao {
   static const String origin = 'https://music.youtube.com';
@@ -33,10 +35,11 @@ class InnerTubeDao {
 
   InnerTubeDao({
     http.Client? client,
-    this.hl = 'es',
+    String? hl,
     this.gl = 'MX',
     this.cacheDirectory,
-  }) : _http = client ?? http.Client();
+  })  : hl = hl ?? appLanguageCode,
+        _http = client ?? http.Client();
 
   http.Client get httpClient => _http;
 

@@ -1,4 +1,4 @@
-// El servicio de YouTube Music de Apolo Cutefish. Habla por la entrada y la
+// El servicio de YouTube Music de Music (cutefish-music). Habla por la entrada y la
 // salida estándar, un objeto JSON por línea:
 //   {"id": 1, "method": "search", "params": {"query": "..."}}
 //   {"id": 1, "result": {...}}   o   {"id": 1, "error": "motivo"}
@@ -7,9 +7,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:apolo_backend/service.dart';
+import 'package:cutefish_music_backend/i18n.dart';
+import 'package:cutefish_music_backend/service.dart';
 
 Future<void> main(List<String> arguments) async {
+  initI18n();
   final service =
       Service(cacheDirectory: arguments.isEmpty ? null : arguments.first);
   final lines =
@@ -30,7 +32,7 @@ Future<void> _answer(Service service, String line) async {
         (request['params'] as Map<String, dynamic>?) ?? const {});
     answer = {'id': id, 'result': result};
   } catch (error, trace) {
-    stderr.writeln('apolo-backend: $error\n$trace');
+    stderr.writeln('cutefish-music-backend: $error\n$trace');
     answer = {'id': id, 'error': describeError(error)};
   }
   stdout.writeln(jsonEncode(answer));

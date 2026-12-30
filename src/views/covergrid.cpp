@@ -1,6 +1,8 @@
 #include "views/covergrid.h"
 
+#include "ui/header_backdrop.h"
 #include "ui/list_view.h"
+#include "views/playerbar.h"
 #include "ui/painter.h"
 
 #include <algorithm>
@@ -107,14 +109,26 @@ private:
 
 CoverGrid::CoverGrid()
     : m_list(addChild<ListView>())
+    , m_backdrop(addChild<HeaderBackdrop>(m_list))
     , m_empty(addLabel(this, 14))
 {
     m_empty->setColor(textAlpha(0.5));
     m_empty->setTextAlignment(Label::TextAlignment::Center);
-    m_list->setMargins({0, 12, 0, 8});
+    m_backdrop->setBaseColor(ColorRecipe(ColorId::SecondBackground));
+    m_list->setMargins({0, m_topInset + 12, 0, PlayerBar::kListBottomInset});
     m_list->setSpacing(14);
     m_list->createItem = [this] { return std::make_unique<TileRow>(this); };
     m_list->bindItem = [this](View* item, size_t row) { static_cast<TileRow*>(item)->bind(row); };
+}
+
+void CoverGrid::setTopInset(double inset)
+{
+    inset = std::max(0.0, inset);
+    if (inset == m_topInset)
+        return;
+    m_topInset = inset;
+    m_list->setMargins({0, m_topInset > 0 ? m_topInset + 12 : 12, 0, PlayerBar::kListBottomInset});
+    requestLayout();
 }
 
 void CoverGrid::setEmptyText(const std::string& text)
@@ -152,11 +166,14 @@ void CoverGrid::layout()
     }
     m_list->setRowHeight(tileWidth() + kTextHeight);
     m_list->setGeometry(localRect());
+    m_backdrop->setVisible(m_topInset > 0);
+    if (m_topInset > 0)
+        m_backdrop->setGeometry({0, 0, width, m_topInset});
     if (reflow) {
         m_list->setRowCount((m_items.size() + m_columns - 1) / m_columns);
         m_list->reload();
     }
-    placeLabel(m_empty, 0, 0, width, std::min(200.0, geometry().height));
+    placeLabel(m_empty, 0, m_topInset, width, std::min(200.0, std::max(0.0, geometry().height - m_topInset)));
 }
 
 } // namespace views

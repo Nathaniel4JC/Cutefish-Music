@@ -2,6 +2,8 @@
 
 #include "core/library.h"
 
+#include "base/signal.h"
+
 #include "ui/color_id.h"
 #include "ui/color_mixer.h"
 #include "ui/icon.h"
@@ -15,6 +17,9 @@
 #include <utility>
 
 namespace views {
+
+// Alto de la barra superior de la ventana; el contenido se desplaza por debajo.
+inline constexpr double kWindowHeaderHeight = 52;
 
 // El color del texto del tema con esta opacidad; sigue al tema si cambia.
 cutefish::ui::ColorRecipe textAlpha(double alpha);
@@ -84,6 +89,40 @@ private:
     double m_size;
     double m_iconSize;
     bool m_checked = false;
+};
+
+// El corazón de «me gusta»: marca o desmarca una canción.
+class LikeButton : public Clickable
+{
+public:
+    LikeButton(core::Library& library, double size, double iconSize, bool onDark = false);
+
+    void setTrack(core::TrackId track);
+    core::TrackId track() const { return m_track; }
+    bool isLiked() const;
+    void refresh();
+    void setColors(std::optional<cutefish::ui::ColorRecipe> idle, std::optional<cutefish::ui::ColorRecipe> liked);
+
+    // Después de refrescarse: para quien enseña u oculta el botón.
+    std::function<void()> onChanged;
+    cutefish::ui::SizeF sizeHint() const override { return {m_size, m_size}; }
+
+protected:
+    void layout() override;
+    void paint(cutefish::ui::Painter& painter) override;
+    void enabledChanged() override;
+
+private:
+    core::Library& m_library;
+    cutefish::ui::Icon* m_icon;
+    double m_size;
+    double m_iconSize;
+    bool m_onDark;
+    core::TrackId m_track = 0;
+    std::optional<cutefish::ui::ColorRecipe> m_idleColor;
+    std::optional<cutefish::ui::ColorRecipe> m_likedColor = cutefish::ui::ColorRecipe(cutefish::ui::ColorId::Highlight);
+    cutefish::base::Subscription m_likedChanged;
+    cutefish::base::Subscription m_changed;
 };
 
 // Un botón con icono y texto.

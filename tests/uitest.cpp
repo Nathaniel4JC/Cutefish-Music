@@ -1,31 +1,44 @@
 // Maneja la ventana sin pantalla, comprueba el comportamiento y guarda una
 // captura de cada pantalla:
-//   reproductor-uitest CARPETA
+//   cutefish-music-uitest CARPETA
 #include "core/backend.h"
 #include "core/downloads.h"
+#include "core/equalizer.h"
 #include "core/locallibrary.h"
 #include "core/onlinecovers.h"
 #include "core/player.h"
 #include "samplelibrary.h"
 #include "simulatedengine.h"
+#include "views/covergrid.h"
 #include "views/glyphs.h"
 #include "views/mainwindow.h"
 #include "views/nowplaying.h"
 #include "views/tracktable.h"
+#include "i18n.h"
+#include "version.h"
 
 #include "base/event_loop.h"
 #include "base/file.h"
 #include "ui/application.h"
+#include "ui/combo_box.h"
+#include "ui/header_button.h"
 #include "ui/keys.h"
+#include "ui/navigation_buttons.h"
+#include "ui/label.h"
+#include "ui/menu.h"
 #include "ui/test_input.h"
 #include "ui/theme.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <string>
+#include <string_view>
+#include <utility>
 
 using namespace cutefish::ui;
 using views::Section;
@@ -91,11 +104,53 @@ static View* find(View* view, const std::string& name)
     return nullptr;
 }
 
+static views::LikeButton* findLike(View* view, core::TrackId track)
+{
+    if (auto* like = dynamic_cast<views::LikeButton*>(view); like && like->track() == track) {
+        // Una fila guardada en la reserva del ListView no cuenta; el corazón
+        // sí puede estar oculto hasta que el puntero pase por encima.
+        View* row = like->parent();
+        return row && row->isVisible() ? like : nullptr;
+    }
+    if (!view->isVisible())
+        return nullptr;
+    for (const auto& child : view->children()) {
+        if (views::LikeButton* found = findLike(child.get(), track))
+            return found;
+    }
+    return nullptr;
+}
+
+static View* findByText(View* view, const std::string& text)
+{
+    for (const auto& child : view->children()) {
+        if (auto* label = dynamic_cast<Label*>(child.get()); label && label->text() == text)
+            return label;
+        if (View* found = findByText(child.get(), text))
+            return found;
+    }
+    return nullptr;
+}
+
+static void clickIn(Window& window, View* view)
+{
+    TestInput::click(window, view->mapToWindow({view->geometry().width / 2, view->geometry().height / 2}));
+}
+
 // Deja que corra lo pendiente en el bucle, como un diálogo que se cierra.
 static void settle(Application& app)
 {
     app.loop().startTimer(std::chrono::milliseconds(30), false, [&app] { app.loop().quit(); });
     app.loop().run();
+}
+
+static uint64_t g_frameTime = 1'000'000'000;
+
+// Avanza fotogramas para las animaciones de la ventana.
+static void pumpFrames(Window& window, int count)
+{
+    for (int i = 0; i < count; ++i)
+        TestInput::presentFrame(window, g_frameTime += 16'000'000);
 }
 
 int main(int argc, char** argv)
@@ -108,7 +163,7 @@ int main(int argc, char** argv)
     core::SampleLibrary library;
     core::Player player(library, std::make_unique<core::SimulatedEngine>());
     FakeBackend backend;
-    const cutefish::base::file::TemporaryDirectory temporary(std::filesystem::temp_directory_path().string(), "reproductor-");
+    const cutefish::base::file::TemporaryDirectory temporary(std::filesystem::temp_directory_path().string(), "cutefish-music-");
     const std::string data = temporary.path();
     core::OnlineCovers covers(library, backend, data + "/caratulas");
     core::Downloads downloads(library, backend, data + "/descargas");
@@ -128,11 +183,90 @@ int main(int argc, char** argv)
         TestInput::click(window, point);
         window.grab();
     };
+    const auto rowAt = [&](View* view, double offset, double x = 200) {
+        auto* table = static_cast<views::TrackTable*>(view);
+        return table->mapToWindow({x, table->topInset() + 28 + 4 + offset});
+    };
+    const auto cardAt = [&](View* view, double x = 90, double offset = 60) {
+        auto* grid = static_cast<views::CoverGrid*>(view);
+        return grid->mapToWindow({x, grid->topInset() + 12 + offset});
+    };
+    const auto hoverBar = [&] {
+        View* bar = find(window.contentView(), "player-bar");
+        TestInput::movePointer(window, bar->mapToWindow({bar->geometry().width / 2, bar->geometry().height / 2}));
+        pumpFrames(window, 40);
+    };
 
     // Reproducir desde la tabla.
     capture("1-inicio");
     check(!player.current(), "nada suena al abrir");
-    const PointF table = find(window.contentView(), "songs")->mapToWindow({200, 28 + 4 + 30 * 2 + 15});
+
+    // Barra lateral a todo lo alto y panel de reproducción flotante.
+    View* sidebarView = find(window.contentView(), "sidebar");
+    View* barView = find(window.contentView(), "player-bar");
+    check(sidebarView != nullptr && barView != nullptr, "hay barra lateral y panel de reproducción");
+    if (sidebarView && barView) {
+        const RectF sidebarRect = sidebarView->geometry();
+        const double sidebarBottom = sidebarView->mapToWindow({0, sidebarRect.height}).y;
+        const PointF barTopLeft = barView->mapToWindow({0, 0});
+        const PointF barBottomRight = barView->mapToWindow({barView->geometry().width, barView->geometry().height});
+        check(std::abs(sidebarBottom - window.size().height) <= 2, "la barra lateral ocupa todo el alto");
+        check(barTopLeft.x > sidebarView->mapToWindow({sidebarRect.width, 0}).x, "el panel flota sobre el contenido, no bajo la barra lateral");
+        check(window.size().width - barBottomRight.x >= 8 && window.size().height - barBottomRight.y >= 8,
+              "el panel deja margen a la derecha y abajo");
+        check(barView->geometry().width < window.size().width - 1 && barTopLeft.x >= 8,
+              "el panel no ocupa todo el ancho");
+    }
+    // En reposo solo se ve el área central; al pasar el puntero se despliega.
+    if (barView) {
+        const double collapsedWidth = barView->geometry().width;
+        check(collapsedWidth < window.size().width * 0.6, "en reposo el panel solo muestra el área central");
+        hoverBar();
+        const double expandedWidth = barView->geometry().width;
+        check(expandedWidth > collapsedWidth + 100, "al pasar el puntero el panel se despliega");
+        check(expandedWidth <= window.size().width - 200 - 32 + 1, "y ocupa el ancho disponible del contenido");
+        TestInput::movePointer(window, {600, 300});
+        pumpFrames(window, 40);
+        check(std::abs(barView->geometry().width - collapsedWidth) < 1.5, "al salir el puntero se recoge");
+    }
+    {
+        auto* addButton = dynamic_cast<HeaderButton*>(find(window.contentView(), "add"));
+        auto* backButton = dynamic_cast<HeaderButton*>(find(window.contentView(), "back"));
+        auto* closeButton = dynamic_cast<HeaderButton*>(find(window.contentView(), "close-lyrics"));
+        check(addButton != nullptr && addButton->artwork() == "add" && backButton != nullptr &&
+                  dynamic_cast<NavigationButtons*>(backButton->parent()) != nullptr && closeButton != nullptr,
+              "los botones de cabecera usan HeaderButton y NavigationButtons del toolkit");
+    }
+    // El contenido se desenfoca al pasar bajo la barra superior.
+    {
+        auto* songsTable = static_cast<views::TrackTable*>(find(window.contentView(), "songs"));
+        const Image rest = window.grab();
+        const auto headerRange = [&](const Image& image) {
+            int low = 255;
+            int high = 0;
+            for (int y = 2; y < 50; ++y) {
+                for (int x = 500; x < 800; ++x) {
+                    const int level = image.pixel(x, y).r;
+                    low = std::min(low, level);
+                    high = std::max(high, level);
+                }
+            }
+            return std::pair {low, high};
+        };
+        const auto [restLow, restHigh] = headerRange(rest);
+        TestInput::click(window, rowAt(find(window.contentView(), "songs"), 15));
+        TestInput::typeKey(window, key::End);
+        window.grab();
+        const Image scrolled = window.grab();
+        scrolled.savePng(directory + "/1b-canciones-desplazado.png");
+        const auto [scrollLow, scrollHigh] = headerRange(scrolled);
+        check(restHigh - restLow <= 1, "en reposo la barra superior es lisa");
+        check(scrollLow <= restLow - 4 && scrollHigh - scrollLow >= 2 && scrollLow > 180,
+              "al desplazar, lo que pasa bajo la barra se desenfoca");
+        main.open({Section::Songs});
+        window.grab();
+    }
+    const PointF table = rowAt(find(window.contentView(), "songs"), 30 * 2 + 15);
     click(table);
     click(table);
     check(player.current() && player.current()->id == 3, "doble clic reproduce la fila");
@@ -141,6 +275,7 @@ int main(int argc, char** argv)
     check(player.current()->id == 4, "flecha e Intro reproducen la siguiente fila");
 
     // El panel inferior.
+    hoverBar();
     click(at("next"));
     check(player.current()->id == 5, "siguiente");
     click(at("previous"));
@@ -166,6 +301,81 @@ int main(int argc, char** argv)
     check(player.current()->id == 5, "al quitar aleatorio vuelve el orden");
     player.seek(75);
     capture("2-canciones");
+
+    // Me gusta desde el panel y desde la fila de la canción, y la página Favoritos.
+    {
+        View* recentLabel = findByText(window.contentView(), i18n::tr("Añadidas hace poco"));
+        View* favouritesLabel = findByText(window.contentView(), i18n::tr("Favoritos"));
+        check(favouritesLabel != nullptr && recentLabel != nullptr &&
+                  favouritesLabel->mapToWindow({0, 0}).y > recentLabel->mapToWindow({0, 0}).y,
+              "la barra lateral tiene Favoritos debajo de Añadidas hace poco");
+        if (favouritesLabel) {
+            TestInput::click(window, favouritesLabel->mapToWindow({favouritesLabel->geometry().width / 2,
+                                                                    favouritesLabel->geometry().height / 2}));
+            window.grab();
+            auto* favouritesTable = static_cast<views::TrackTable*>(find(window.contentView(), "songs"));
+            check(main.destination().section == Section::Favourites && favouritesTable->isVisible() &&
+                      favouritesTable->tracks().empty(),
+                  "Favoritos se abre desde la barra lateral y empieza vacía");
+        }
+        main.open({Section::Songs});
+        window.grab();
+        auto* songsTable = static_cast<views::TrackTable*>(find(window.contentView(), "songs"));
+        const core::TrackId playing = player.current()->id;
+        hoverBar();
+        auto* panelLike = dynamic_cast<views::LikeButton*>(find(window.contentView(), "player-like"));
+        check(panelLike != nullptr && panelLike->track() == playing && panelLike->isVisible(),
+              "el panel tiene corazón para la canción que suena");
+        if (panelLike) {
+            const PointF heart = panelLike->mapToWindow({panelLike->geometry().width / 2, panelLike->geometry().height / 2});
+            TestInput::click(window, heart);
+            window.grab();
+            check(library.track(playing)->liked && panelLike->isLiked(), "se puede marcar con me gusta desde el panel");
+            auto* sameRowLike = findLike(find(window.contentView(), "songs"), playing);
+            check(sameRowLike != nullptr && sameRowLike->isLiked(), "la fila de esa canción refleja el me gusta");
+            TestInput::click(window, heart);
+            window.grab();
+            check(!library.track(playing)->liked && !panelLike->isLiked(), "y desmarcar desde el panel");
+        }
+        const core::TrackId other = songsTable->tracks().at(1);
+        auto* otherLike = findLike(find(window.contentView(), "songs"), other);
+        auto* playingRowLike = findLike(find(window.contentView(), "songs"), playing);
+        check(otherLike != nullptr && playingRowLike != nullptr, "cada fila tiene su corazón");
+        if (otherLike && playingRowLike) {
+            check(std::abs(otherLike->mapToWindow({0, 0}).x - playingRowLike->mapToWindow({0, 0}).x) < 1,
+                  "el corazón ocupa el mismo sitio en todas las filas");
+            TestInput::movePointer(window, {50, 300});
+            window.grab();
+            check(!otherLike->isVisible(), "el corazón de la fila se oculta sin el puntero encima");
+            TestInput::movePointer(window, rowAt(find(window.contentView(), "songs"), 30.0 * 1 + 15, 100));
+            window.grab();
+            check(otherLike->isVisible(), "y aparece al pasar el puntero por la fila");
+            TestInput::click(window, otherLike->mapToWindow({otherLike->geometry().width / 2, otherLike->geometry().height / 2}));
+            window.grab();
+            check(library.track(other)->liked && otherLike->isLiked(), "se marca desde la fila");
+        }
+        if (favouritesLabel) {
+            TestInput::click(window, favouritesLabel->mapToWindow({favouritesLabel->geometry().width / 2,
+                                                                    favouritesLabel->geometry().height / 2}));
+            window.grab();
+            auto* favouritesTable = static_cast<views::TrackTable*>(find(window.contentView(), "songs"));
+            check(main.destination().section == Section::Favourites &&
+                      favouritesTable->tracks() == std::vector<core::TrackId> {other},
+                  "Favoritos muestra las canciones marcadas");
+            auto* favouriteLike = findLike(find(window.contentView(), "songs"), other);
+            if (favouriteLike) {
+                TestInput::movePointer(window, rowAt(find(window.contentView(), "songs"), 15, 100));
+                window.grab();
+                TestInput::click(window, favouriteLike->mapToWindow({favouriteLike->geometry().width / 2,
+                                                                     favouriteLike->geometry().height / 2}));
+                window.grab();
+                check(!library.track(other)->liked && favouritesTable->tracks().empty(),
+                      "quitar el me gusta la saca de Favoritos");
+            }
+        }
+        main.open({Section::Songs});
+        window.grab();
+    }
 
     // Buscar.
     main.setSearch("neon orbita");
@@ -195,7 +405,7 @@ int main(int argc, char** argv)
     main.open({Section::Songs});
     window.grab();
     const auto row = [&](int index) {
-        return find(window.contentView(), "songs")->mapToWindow({200, 28 + 4 + 30.0 * index + 15});
+        return rowAt(find(window.contentView(), "songs"), 30.0 * index + 15);
     };
     auto* songs = static_cast<views::TrackTable*>(find(window.contentView(), "songs"));
     click(row(1));
@@ -248,15 +458,264 @@ int main(int argc, char** argv)
     settle(app);
     settle(app);
     capture("18-caratula");
+    {
+        View* albumPage = find(window.contentView(), "album");
+        auto* albumLike = dynamic_cast<views::LikeButton*>(find(albumPage, "album-like"));
+        View* shuffleButton = find(albumPage, "album-shuffle");
+        check(albumLike != nullptr && shuffleButton != nullptr &&
+                  albumLike->geometry().x > shuffleButton->geometry().x,
+              "el álbum tiene corazón después de Aleatorio");
+        if (albumLike && player.current()) {
+            const core::TrackId playing = player.current()->id;
+            check(albumLike->track() == playing, "y marca la canción que suena");
+            TestInput::click(window, albumLike->mapToWindow({albumLike->geometry().width / 2, albumLike->geometry().height / 2}));
+            window.grab();
+            check(library.track(playing)->liked && albumLike->isLiked(), "se marca desde el álbum");
+            TestInput::click(window, albumLike->mapToWindow({albumLike->geometry().width / 2, albumLike->geometry().height / 2}));
+            window.grab();
+            check(!library.track(playing)->liked, "y se desmarca");
+        }
+    }
     main.open({Section::Songs});
 
+    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "0.0.9" &&
+              std::string(version::kAuthor) == "Nathaniel4JC",
+          "nombre Music, versión 0.0.9 y autor Nathaniel4JC");
     main.showAbout();
     settle(app);
-    check(find(top().contentView(), "about") != nullptr, "se abre Acerca de");
-    top().grab().savePng(directory + "/19-acerca-de.png");
-    TestInput::typeKey(top(), key::Escape);
+    Window* aboutWindow = nullptr;
+    for (Window* candidate : app.windows())
+        if (find(candidate->contentView(), "about"))
+            aboutWindow = candidate;
+    check(aboutWindow != nullptr, "se abre Acerca de");
+    if (aboutWindow) {
+        aboutWindow->grab().savePng(directory + "/19-acerca-de.png");
+        TestInput::typeKey(*aboutWindow, key::Escape);
+    }
     settle(app);
-    check(&top() == &window, "Escape cierra Acerca de");
+    aboutWindow = nullptr;
+    for (Window* candidate : app.windows())
+        if (find(candidate->contentView(), "about"))
+            aboutWindow = candidate;
+    check(aboutWindow == nullptr, "Escape cierra Acerca de");
+
+    // El ecualizador: Ctrl+Mayús+E y menú Controles > Ecualizador, ventana
+    // emergente de toolkit con nueve bandas, de 62 Hz a 16 kHz.
+    auto equalizerWindow = [&]() -> Window* {
+        for (Window* candidate : app.windows())
+            if (find(candidate->contentView(), "equalizer"))
+                return candidate;
+        return nullptr;
+    };
+    TestInput::typeKey(window, key::letter('e'), ControlModifier | ShiftModifier);
+    settle(app);
+    Window* shortcutWindow = equalizerWindow();
+    check(shortcutWindow != nullptr, "Ctrl+Mayús+E abre el ecualizador");
+    if (shortcutWindow) {
+        TestInput::typeKey(*shortcutWindow, key::letter('e'), ControlModifier | ShiftModifier);
+        settle(app);
+        check(equalizerWindow() == nullptr, "Ctrl+Mayús+E otra vez lo cierra");
+        TestInput::typeKey(window, key::letter('e'), ControlModifier | ShiftModifier);
+        settle(app);
+        shortcutWindow = equalizerWindow();
+        check(shortcutWindow != nullptr, "y vuelve a abrirlo");
+        if (shortcutWindow) {
+            TestInput::typeKey(*shortcutWindow, key::Escape);
+            settle(app);
+            check(equalizerWindow() == nullptr, "Escape también lo cierra");
+        }
+    }
+
+    check(window.mainMenu() && window.mainMenu()->submenu(2), "existe el menú Controles");
+    Menu* controls = window.mainMenu()->submenu(2);
+    controls->popup(&window, {120, 40});
+    settle(app);
+    check(controls->isOpen() && controls->window(), "se abre el menú Controles");
+    if (controls->window()) {
+        controls->window()->grab();
+        View* eqItem = findByText(controls->window()->contentView(), i18n::tr("Ecualizador"));
+        check(eqItem != nullptr && eqItem->geometry().width > 0, "el menú Controles tiene la opción Ecualizador");
+        // Play/Pause, Next, Previous, Shuffle, Repeat, Mute, Notify, Equalizer.
+        for (int i = 0; i < 8; ++i)
+            TestInput::typeKey(*controls->window(), key::Down);
+        TestInput::typeKey(*controls->window(), key::Return);
+    } else {
+        check(false, "el menú Controles tiene la opción Ecualizador");
+    }
+    settle(app);
+    Window* eqWindow = equalizerWindow();
+    check(eqWindow != nullptr && eqWindow != &window, "abre el ecualizador como ventana emergente");
+    if (eqWindow) {
+        check(eqWindow->size().width > 0 && eqWindow->size().height > 0, "la ventana del ecualizador tiene tamaño");
+        eqWindow->grab();
+        bool allBands = true;
+        bool inside = true;
+        View* content = find(eqWindow->contentView(), "equalizer");
+        for (size_t i = 0; i < core::Equalizer::kBands; ++i) {
+            View* band = find(eqWindow->contentView(), "eq-band-" + std::to_string(i));
+            allBands = allBands && band != nullptr;
+            if (band && content) {
+                const RectF g = band->geometry();
+                inside = inside && g.y >= 0 && g.y + g.height <= content->geometry().height && g.width >= 36;
+                if (i > 0) {
+                    View* prev = find(eqWindow->contentView(), "eq-band-" + std::to_string(i - 1));
+                    inside = inside && prev && g.x >= prev->geometry().x + prev->geometry().width;
+                }
+            }
+        }
+        check(allBands, "con sus nueve bandas");
+        check(inside, "las nueve bandas caben en la ventana sin solaparse");
+
+        // Presets en un desplegable arriba a la derecha.
+        View* preset = find(eqWindow->contentView(), "eq-preset");
+        auto* combo = dynamic_cast<ComboBox*>(preset);
+        check(preset != nullptr && combo != nullptr, "tiene selector de presets");
+        if (preset && combo && content) {
+            const RectF presetRect = preset->geometry();
+            check(presetRect.x > content->geometry().width / 2 &&
+                      presetRect.x + presetRect.width >= content->geometry().width - 1 && presetRect.y <= 1,
+                  "el selector de presets está arriba a la derecha");
+            check(combo->currentText() == i18n::tr("Plano"), "empieza en Plano");
+            TestInput::click(*eqWindow,
+                             preset->mapToWindow({presetRect.width / 2, presetRect.height / 2}));
+            settle(app);
+            Window* presetMenu = nullptr;
+            for (Window* candidate : app.windows())
+                if (findByText(candidate->contentView(), i18n::tr("Graves")))
+                    presetMenu = candidate;
+            check(presetMenu != nullptr, "el desplegable abre la lista de presets");
+            if (presetMenu) {
+                presetMenu->grab();
+                // El desplegable abre con el preset actual (Plano) resaltado.
+                TestInput::typeKey(*presetMenu, key::Down);
+                TestInput::typeKey(*presetMenu, key::Return);
+                settle(app);
+                const auto& presets = core::Equalizer::presets();
+                const auto bass = std::find_if(presets.begin(), presets.end(),
+                                               [](const core::EqualizerPreset& preset) {
+                                                   return std::string_view(preset.name) == "Graves";
+                                               });
+                check(bass != presets.end() && player.equalizer().gains() == bass->gains,
+                      "elegir Graves aplica el preset de graves");
+                check(combo->currentText() == i18n::tr("Graves"), "y el selector muestra Graves");
+            }
+        }
+        eqWindow->grab().savePng(directory + "/43-ecualizador.png");
+        if (View* band = find(eqWindow->contentView(), "eq-band-0")) {
+            TestInput::click(*eqWindow, band->mapToWindow({band->geometry().width / 2, 40}));
+            const double clicked = player.equalizer().gain(0);
+            check(clicked > 0, "subir una banda cambia su ganancia");
+            TestInput::typeKey(*eqWindow, key::Down);
+            check(std::abs(player.equalizer().gain(0) - (clicked - 1)) < 0.01, "la flecha Abajo resta 1 dB");
+            TestInput::typeKey(*eqWindow, key::Up);
+            TestInput::typeKey(*eqWindow, key::letter('0'));
+            check(player.equalizer().gain(0) == 0, "la tecla 0 centra la banda");
+            if (combo)
+                check(combo->currentText() == i18n::tr("Personalizado"), "al mover una banda pasa a Personalizado");
+        }
+        if (View* band = find(eqWindow->contentView(), "eq-band-8")) {
+            TestInput::click(*eqWindow, band->mapToWindow({band->geometry().width / 2, band->geometry().height - 30}));
+            check(player.equalizer().gain(8) < 0, "bajar la última la resta");
+        }
+        eqWindow->grab().savePng(directory + "/44-ecualizador-ajustado.png");
+        if (View* reset = find(eqWindow->contentView(), "eq-reset")) {
+            clickIn(*eqWindow, reset);
+            check(!player.equalizer().active(), "Restablecer deja las bandas planas");
+            if (combo)
+                check(combo->currentText() == i18n::tr("Plano"), "y el selector vuelve a Plano");
+        }
+
+        // Guardar un preset propio desde el panel y recuperarlo del desplegable.
+        if (View* band0 = find(eqWindow->contentView(), "eq-band-0"))
+            TestInput::click(*eqWindow, band0->mapToWindow({band0->geometry().width / 2, 40}));
+        if (View* band8 = find(eqWindow->contentView(), "eq-band-8"))
+            TestInput::click(*eqWindow, band8->mapToWindow({band8->geometry().width / 2, band8->geometry().height - 30}));
+        const auto customGains = player.equalizer().gains();
+        check(customGains[0] > 0 && customGains[8] < 0, "prepara unas bandas propias");
+        View* savePreset = find(eqWindow->contentView(), "eq-save");
+        check(savePreset != nullptr, "el ecualizador permite guardar un preset");
+        if (savePreset) {
+            const double normalHeight = eqWindow->size().height;
+            clickIn(*eqWindow, savePreset);
+            eqWindow->grab();
+            View* nameField = find(eqWindow->contentView(), "eq-preset-name");
+            check(nameField != nullptr && nameField->isVisible(), "pide un nombre dentro del panel");
+            check(eqWindow->size().height > normalHeight, "el panel crece para pedir el nombre");
+            TestInput::typeText(*eqWindow, "Mi preset");
+            TestInput::typeKey(*eqWindow, key::Return);
+            eqWindow->grab();
+            check(main.equalizerPresets.size() == 1 && main.equalizerPresets[0].name == "Mi preset" &&
+                      main.equalizerPresets[0].custom && main.equalizerPresets[0].gains == customGains,
+                  "guarda el preset propio con sus bandas");
+            if (combo)
+                check(combo->currentText() == "Mi preset", "y lo elige en el desplegable");
+            if (nameField)
+                check(!nameField->isVisible(), "el campo se cierra tras guardar");
+            if (View* band0 = find(eqWindow->contentView(), "eq-band-0")) {
+                TestInput::click(*eqWindow, band0->mapToWindow({band0->geometry().width / 2, band0->geometry().height - 30}));
+                TestInput::typeKey(*eqWindow, key::letter('0'));
+            }
+            check(player.equalizer().gains() != customGains, "al mover una banda deja de coincidir");
+            View* presetCombo = find(eqWindow->contentView(), "eq-preset");
+            if (presetCombo) {
+                TestInput::click(*eqWindow,
+                                 presetCombo->mapToWindow({presetCombo->geometry().width / 2, presetCombo->geometry().height / 2}));
+                settle(app);
+                Window* presetMenu = nullptr;
+                for (Window* candidate : app.windows())
+                    if (findByText(candidate->contentView(), "Mi preset"))
+                        presetMenu = candidate;
+                check(presetMenu != nullptr, "el desplegable incluye el preset propio");
+                if (presetMenu) {
+                    presetMenu->grab();
+                    TestInput::typeKey(*presetMenu, key::End);
+                    TestInput::typeKey(*presetMenu, key::Up);
+                    TestInput::typeKey(*presetMenu, key::Return);
+                    settle(app);
+                }
+            }
+            check(player.equalizer().gains() == customGains, "elegirlo recupera sus bandas");
+        }
+        if (View* close = find(eqWindow->contentView(), "eq-close"))
+            clickIn(*eqWindow, close);
+        settle(app);
+        check(equalizerWindow() == nullptr, "Cerrar cierra el ecualizador");
+        main.showEqualizer();
+        settle(app);
+        eqWindow = equalizerWindow();
+        check(eqWindow != nullptr, "se vuelve a abrir el ecualizador");
+        if (eqWindow) {
+            if (auto* reopened = dynamic_cast<ComboBox*>(find(eqWindow->contentView(), "eq-preset")))
+                check(std::find(reopened->items().begin(), reopened->items().end(), "Mi preset") != reopened->items().end(),
+                      "el preset propio sigue en el desplegable al reabrir");
+            TestInput::typeKey(*eqWindow, key::Escape);
+            settle(app);
+            check(equalizerWindow() == nullptr, "Escape cierra el ecualizador");
+        }
+    }
+
+    // Con compositor que dibuja cristal, el ecualizador pide el mismo
+    // desenfoque que los diálogos del toolkit y deja el fondo transparente.
+    TestInput::setGlassAvailable(true);
+    main.showEqualizer();
+    settle(app);
+    Window* glassWindow = equalizerWindow();
+    check(glassWindow != nullptr, "el ecualizador abre con cristal del compositor");
+    if (glassWindow) {
+        const Image glassImage = glassWindow->grab();
+        const auto glass = TestInput::backgroundGlass(*glassWindow);
+        check(glass.has_value() && std::abs(glass->tintAlpha - 0.8) < 0.01,
+              "pide el cristal de los diálogos con su tinte");
+        check(glassImage.pixel(4, 4).a < 255, "el fondo deja pasar el desenfoque del compositor");
+        glassWindow->grab().savePng(directory + "/46-ecualizador-cristal.png");
+        TestInput::typeKey(*glassWindow, key::Escape);
+        settle(app);
+    }
+    TestInput::setGlassAvailable(false);
+    // Cierra el menú si la prueba no llegó a elegir la opción.
+    if (controls->isOpen())
+        controls->close();
+    settle(app);
 
     // YouTube.
     main.open({Section::Online});
@@ -275,7 +734,7 @@ int main(int argc, char** argv)
     backend.answers.at(0)(tracks("vieja"), {});
     window.grab();
     auto* online = static_cast<views::TrackTable*>(find(window.contentView(), "online-songs"));
-    const PointF first = online->mapToWindow({200, 28 + 4 + 15});
+    const PointF first = online->mapToWindow({100, online->topInset() + 28 + 4 + 15});
     click(first);
     TestInput::typeKey(window, key::letter('a'), ControlModifier);
     const std::vector<core::TrackId> results = online->selectedTracks();
@@ -354,11 +813,6 @@ int main(int argc, char** argv)
     {
         View* page = find(window.contentView(), "lyrics");
         View* message = find(page, "lyrics-message");
-        const auto frames = [&](int count) {
-            static uint64_t time = 1'000'000'000;
-            for (int i = 0; i < count; ++i)
-                TestInput::presentFrame(window, time += 16'000'000);
-        };
         player.play({3, 4}, 0);
         click(at("cover"));
         check(page->isVisible() && backend.lyrics.size() == 1, "la carátula del panel abre la letra y la pide");
@@ -383,8 +837,19 @@ int main(int argc, char** argv)
         window.grab();
         settle(app);
         settle(app);
-        frames(60);
+        pumpFrames(window, 60);
         capture("33-letra");
+        auto* lyricsLike = dynamic_cast<views::LikeButton*>(find(page, "lyrics-like"));
+        check(lyricsLike != nullptr && lyricsLike->track() == player.current()->id,
+              "la letra tiene corazón para la canción");
+        if (lyricsLike) {
+            TestInput::click(window, lyricsLike->mapToWindow({18, 18}));
+            window.grab();
+            check(library.track(3)->liked && lyricsLike->isLiked(), "se marca desde la letra");
+            TestInput::click(window, lyricsLike->mapToWindow({18, 18}));
+            window.grab();
+            check(!library.track(3)->liked && !lyricsLike->isLiked(), "y se desmarca");
+        }
         std::vector<View*> views;
         const std::function<void(View*)> collect = [&](View* parent) {
             if (parent->name() == "lyric-line")
@@ -400,20 +865,21 @@ int main(int argc, char** argv)
         check(views[3]->opacity() == 1 && views[4]->opacity() < 0.6 && views[6]->opacity() < views[4]->opacity(),
               "la que suena brilla y las demás se apagan");
         player.seek(41);
-        frames(90);
+        pumpFrames(window, 90);
         check(std::abs(top(4) - place) < 2 && views[4]->opacity() == 1, "avanza con la música");
         click(views[6]->mapToWindow({30, 10}));
         check(std::abs(player.position() - 60) < 0.5, "pulsar una línea salta a ella");
-        frames(90);
+        pumpFrames(window, 90);
         ScrollEvent wheel;
         wheel.value120Y = -240;
         wheel.deltaY = -120;
         const double before = top(6);
         TestInput::scroll(window, text->mapToWindow({50, 200}), wheel);
-        frames(40);
+        pumpFrames(window, 40);
         check(top(6) > before + 20, "la rueda la mueve");
         capture("34-letra-a-mano");
         player.seek(14);
+        hoverBar();
         click(at("play"));
         window.grab();
         TestInput::typeKey(window, key::Space, NoModifier, " ");
@@ -474,7 +940,7 @@ int main(int argc, char** argv)
         main.setSearch("soda");
         backend.answers.back()(json(R"({"tracks":[)" + song("s1", "Signos") + "," + song("s2", "Prófugos") + "]}"), {});
         window.grab();
-        const PointF firstResult = online->mapToWindow({200, 28 + 4 + 22});
+        const PointF firstResult = online->mapToWindow({200, online->topInset() + 28 + 4 + 22});
         click(firstResult);
         click(firstResult);
         check(player.current()->videoId == "s1" && backend.catalog.size() == 1 && backend.catalog[0].method == "artistSongs"
@@ -519,7 +985,7 @@ int main(int argc, char** argv)
         // El canal.
         click(at("online-filters", 0.625));
         backend.catalog.clear();
-        click(find(window.contentView(), "online-cards")->mapToWindow({90, 80}));
+        click(cardAt(find(window.contentView(), "online-cards")));
         check(visible("artist") && backend.catalog.size() == 1 && backend.catalog[0].method == "artist", "un clic en el artista abre su canal");
         capture("39-artista-cargando");
         backend.catalog[0].answer(json(R"({"id":"UCsoda","name":"Soda Stereo","subscribers":"3 M","tracks":[)" + song("s1", "Signos")
@@ -535,7 +1001,7 @@ int main(int argc, char** argv)
         click(at("artist-filters", 0.375));
         check(visible("artist-cards"), "también se filtra por álbumes");
         capture("41-artista-albumes");
-        click(find(window.contentView(), "artist-cards")->mapToWindow({90, 80}));
+        click(cardAt(find(window.contentView(), "artist-cards")));
         check(visible("collection") && backend.catalog.back().method == "collection" && backend.catalog.back().params["id"].toString() == "MPREb_1"
                       && backend.catalog.back().params["kind"].toString() == "album",
               "y se abre uno");
@@ -546,7 +1012,7 @@ int main(int argc, char** argv)
         click(at("back"));
         check(visible("artist") && visible("artist-cards"), "volver regresa al canal, en el mismo filtro");
         click(at("artist-filters", 0.875));
-        click(find(window.contentView(), "artist-cards")->mapToWindow({90, 80}));
+        click(cardAt(find(window.contentView(), "artist-cards")));
         check(backend.catalog.back().params["id"].toString() == "UCotro", "un artista parecido abre el suyo");
         const FakeBackend::Call late = backend.catalog.back();
         TestInput::typeKey(window, key::Escape);
@@ -694,7 +1160,7 @@ int main(int argc, char** argv)
         third.open({Section::Downloaded});
         view.grab();
         check(list->tracks().size() == 2, "las descargadas también");
-        const PointF row = list->mapToWindow({400, 28 + 4 + 22});
+        const PointF row = list->mapToWindow({400, list->topInset() + 28 + 4 + 22});
         TestInput::click(view, row, MouseButton::Right);
         check(&top() != &view, "con su menú");
         top().grab().savePng(directory + "/28-menu-youtube.png");

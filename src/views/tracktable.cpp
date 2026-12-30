@@ -1,9 +1,13 @@
 #include "views/tracktable.h"
 
+#include "i18n.h"
+#include "views/playerbar.h"
+
 #include "core/player.h"
 
 #include "ui/cell_layout.h"
 #include "ui/color_provider.h"
+#include "ui/header_backdrop.h"
 #include "ui/keys.h"
 #include "ui/list_view.h"
 #include "ui/menu.h"
@@ -30,16 +34,18 @@ static constexpr double kStateButton = 24;
 static constexpr double kCellPadding = 8;
 static constexpr double kSideMargin = 10;
 static constexpr size_t kColumnCount = 6;
+static constexpr double kLikeSize = 22;
+static constexpr double kLikeIcon = 15;
 
 static const char* columnTitle(Column column)
 {
     switch (column) {
     case Column::Number: return "#";
-    case Column::Title: return "Título";
-    case Column::Duration: return "Duración";
-    case Column::Artist: return "Artista";
-    case Column::Album: return "Álbum";
-    case Column::Genre: return "Género";
+    case Column::Title: return i18n::tr("Título");
+    case Column::Duration: return i18n::tr("Duración");
+    case Column::Artist: return i18n::tr("Artista");
+    case Column::Album: return i18n::tr("Álbum");
+    case Column::Genre: return i18n::tr("Género");
     }
     return "";
 }
@@ -124,12 +130,17 @@ public:
         , m_state(addChild<Icon>("rp-volume", 14))
         , m_cover(addChild<CoverView>(4))
         , m_online(addChild<IconButton>("add", kStateButton, 16))
+        , m_like(addChild<LikeButton>(owner->m_player.library(), kLikeSize, kLikeIcon))
     {
         m_online->setName("track-state");
         m_online->onClicked = [this] {
             if (m_owner->onStateClicked)
                 m_owner->onStateClicked(m_owner->m_tracks[m_row]);
         };
+        m_like->setName("track-like");
+        m_like->onChanged = [this] { updateLikeVisibility(); };
+        m_like->setVisible(false);
+        setTracksHover(true);
         for (Column column : owner->m_columns) {
             Label* label = addLabel(this);
             if (isRightAligned(column)) {
@@ -178,6 +189,10 @@ public:
         if (m_owner->m_covers)
             m_cover->setAlbum(track->groupArtist(), track->album, track->cover);
         bindOnline(*track);
+        m_like->setColors(m_selected ? ColorRecipe(ColorId::HighlightedText) : textAlpha(0.55),
+                          m_selected ? ColorRecipe(ColorId::HighlightedText) : ColorRecipe(ColorId::Highlight));
+        m_like->setTrack(track->id);
+        updateLikeVisibility();
         m_state->setVisible(playing);
         m_state->setIconName(m_owner->m_player.isPlaying() ? "rp-volume" : "rp-pause");
         m_state->setColor(m_selected ? ColorId::HighlightedText : ColorId::Highlight);
@@ -188,6 +203,13 @@ public:
     bool acceptsPointer() const override { return true; }
 
 protected:
+    void hoverChanged() override
+    {
+        m_rowHovered = isHovered();
+        updateLikeVisibility();
+        requestPaint();
+    }
+
     void layout() override
     {
         const std::vector<Cell> cells = m_owner->cells(geometry().width);
@@ -205,6 +227,11 @@ protected:
                     m_online->setGeometry({right, rounding::centeredStart(geometry().height, kStateButton), kStateButton, kStateButton});
                     right -= 4;
                 }
+                // El corazón tiene siempre el mismo sitio en la columna, aunque
+                // se oculte sin el puntero encima; el título no baila al pasar.
+                const double likeX = right - kLikeSize;
+                m_like->setGeometry({likeX, rounding::centeredStart(geometry().height, kLikeSize), kLikeSize, kLikeSize});
+                right = std::max(x, likeX - 4);
             }
             placeLabel(m_labels[i], x, 0, right - x, geometry().height);
             if (cell.column == Column::Number)
@@ -253,16 +280,23 @@ private:
             m_online->setToolTip(tip);
         };
         if (!track.isSaved())
-            show("add", "Guardar en la biblioteca");
+            show("add", i18n::tr("Guardar en la biblioteca"));
         else if (track.isDownloaded())
-            show("downloaded", "Disponible sin conexión");
+            show("downloaded", i18n::tr("Disponible sin conexión"));
         else if (track.offline)
-            show("downloading", "Cancelar la descarga");
+            show("downloading", i18n::tr("Cancelar la descarga"));
         else
-            show("cloud", "Descargar para escuchar sin conexión");
+            show("cloud", i18n::tr("Descargar para escuchar sin conexión"));
         m_online->setColor(m_selected                               ? ColorRecipe(ColorId::HighlightedText)
                            : track.isDownloaded() || track.offline ? ColorRecipe(ColorId::Highlight)
                                                                    : textAlpha(0.55));
+    }
+
+    void updateLikeVisibility()
+    {
+        const bool visible = m_rowHovered || m_like->isLiked();
+        if (m_like->isVisible() != visible)
+            m_like->setVisible(visible);
     }
 
     TrackTable* m_owner;
@@ -270,23 +304,29 @@ private:
     Icon* m_state;
     CoverView* m_cover;
     IconButton* m_online;
+    LikeButton* m_like;
     size_t m_row = 0;
     bool m_selected = false;
+    bool m_rowHovered = false;
 };
 
 TrackTable::TrackTable(const core::Library& library, core::Player& player, std::vector<Column> columns)
     : m_library(library)
     , m_player(player)
     , m_columns(std::move(columns))
-    , m_header(addChild<Header>(this))
     , m_list(addChild<ListView>())
+    , m_backdrop(addChild<HeaderBackdrop>(m_list))
+    , m_header(addChild<Header>(this))
     , m_empty(addLabel(this, 14))
 {
     m_empty->setColor(textAlpha(0.5));
     m_empty->setTextAlignment(Label::TextAlignment::Center);
-    m_empty->setText("No hay canciones");
+    m_empty->setText(i18n::tr("No hay canciones"));
+    m_backdrop->setBaseColor(ColorRecipe(ColorId::SecondBackground));
+    // La cabecera de columnas ya dibuja su propia línea inferior.
+    m_backdrop->setSeparatorVisible(false);
     m_list->setRowHeight(kRowHeight);
-    m_list->setMargins({0, 4, 0, 8});
+    m_list->setMargins({0, m_topInset + kHeaderHeight + 4, 0, PlayerBar::kListBottomInset});
     m_list->createItem = [this] { return std::make_unique<Row>(this); };
     m_list->bindItem = [this](View* item, size_t row) { static_cast<Row*>(item)->bind(row); };
 }
@@ -473,11 +513,11 @@ void TrackTable::playRow(size_t row)
 void TrackTable::showMenu(size_t row, PointF windowPosition)
 {
     m_menu = std::make_unique<Menu>();
-    m_menu->addItem("Reproducir", [this, row] {
+    m_menu->addItem(i18n::tr("Reproducir"), [this, row] {
         if (row < m_tracks.size())
             playRow(row);
     });
-    m_menu->addItem("Reproducir en modo aleatorio", [this] { m_player.playShuffled(m_tracks); });
+    m_menu->addItem(i18n::tr("Reproducir en modo aleatorio"), [this] { m_player.playShuffled(m_tracks); });
     if (onMenu)
         onMenu(*m_menu, selectedTracks());
     m_menu->popup(window(), windowPosition);
@@ -529,12 +569,33 @@ bool TrackTable::keyPress(const KeyEvent& event)
     return true;
 }
 
+void TrackTable::setTopInset(double inset)
+{
+    inset = std::max(0.0, inset);
+    if (inset == m_topInset)
+        return;
+    m_topInset = inset;
+    m_list->setMargins({0, m_topInset > 0 ? m_topInset + kHeaderHeight + 4 : 4, 0, PlayerBar::kListBottomInset});
+    requestLayout();
+}
+
 void TrackTable::layout()
 {
     const double width = geometry().width;
-    m_header->setGeometry({0, 0, width, kHeaderHeight});
-    m_list->setGeometry({0, kHeaderHeight, width, std::max(0.0, geometry().height - kHeaderHeight)});
-    placeLabel(m_empty, 0, kHeaderHeight, width, std::min(160.0, geometry().height - kHeaderHeight));
+    const double height = geometry().height;
+    if (m_topInset > 0) {
+        m_backdrop->setVisible(true);
+        m_backdrop->setGeometry({0, 0, width, m_topInset + kHeaderHeight});
+        m_header->setGeometry({0, m_topInset, width, kHeaderHeight});
+        m_list->setGeometry({0, 0, width, height});
+        placeLabel(m_empty, 0, m_topInset + kHeaderHeight, width,
+                   std::min(160.0, std::max(0.0, height - m_topInset - kHeaderHeight)));
+    } else {
+        m_backdrop->setVisible(false);
+        m_header->setGeometry({0, 0, width, kHeaderHeight});
+        m_list->setGeometry({0, kHeaderHeight, width, std::max(0.0, height - kHeaderHeight)});
+        placeLabel(m_empty, 0, kHeaderHeight, width, std::min(160.0, std::max(0.0, height - kHeaderHeight)));
+    }
 }
 
 } // namespace views

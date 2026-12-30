@@ -1,5 +1,7 @@
 #include "views/sidebar.h"
 
+#include "i18n.h"
+
 #include "ui/cell_layout.h"
 #include "ui/color_provider.h"
 #include "ui/painter.h"
@@ -61,24 +63,25 @@ class SideBar::Content : public View
 public:
     explicit Content(SideBar* owner)
         : m_owner(owner)
-        , m_libraryTitle(addTitle("Biblioteca"))
+        , m_libraryTitle(addTitle(i18n::tr("Biblioteca")))
         , m_onlineTitle(addTitle("YouTube"))
-        , m_playlistsTitle(addTitle("Listas"))
+        , m_playlistsTitle(addTitle(i18n::tr("Listas")))
         , m_add(addChild<IconButton>("add", 24, 14))
     {
         m_add->setName("new-playlist");
-        m_add->setToolTip("Nueva lista");
+        m_add->setToolTip(i18n::tr("Nueva lista"));
         m_add->onClicked = [this] { m_owner->onNewPlaylist(); };
-        addRow("song", "Canciones", {Section::Songs});
-        addRow("album", "Álbumes", {Section::Albums});
-        addRow("artist", "Artistas", {Section::Artists});
-        addRow("genre", "Géneros", {Section::Genres});
-        addRow("recent", "Añadidas hace poco", {Section::Recent});
+        addRow("song", i18n::tr("Canciones"), {Section::Songs});
+        addRow("album", i18n::tr("Álbumes"), {Section::Albums});
+        addRow("artist", i18n::tr("Artistas"), {Section::Artists});
+        addRow("genre", i18n::tr("Géneros"), {Section::Genres});
+        addRow("recent", i18n::tr("Añadidas hace poco"), {Section::Recent});
+        addRow("heart", i18n::tr("Favoritos"), {Section::Favourites});
         m_local = m_rows.size();
-        addRow("online", "Buscar", {Section::Online});
+        addRow("online", i18n::tr("Buscar"), {Section::Online});
         m_rows.back().view->setName("online");
-        addRow("cloud", "Guardadas", {Section::Saved});
-        addRow("downloaded", "Descargadas", {Section::Downloaded});
+        addRow("cloud", i18n::tr("Guardadas"), {Section::Saved});
+        addRow("downloaded", i18n::tr("Descargadas"), {Section::Downloaded});
         m_fixed = m_rows.size();
     }
 
@@ -172,6 +175,7 @@ SideBar::SideBar(double headerHeight)
     , m_scroll(addChild<ScrollView>())
     , m_content(m_scroll->setContent<Content>(this))
 {
+    setName("sidebar");
 }
 
 void SideBar::setPlaylists(const std::vector<core::Playlist>& playlists)

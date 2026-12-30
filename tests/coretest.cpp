@@ -1,10 +1,11 @@
 // Prueba la biblioteca y el sonido con archivos de verdad, creados aquí:
 // tonos cortos en WAV con sus etiquetas. mpv reproduce sin tarjeta de sonido.
-//   reproductor-coretest biblioteca|guardadas|abrir|letra|sonido|youtube
-//   reproductor-coretest internet build/apolo-backend
+//   cutefish-music-coretest biblioteca|guardadas|abrir|letra|sonido|youtube|ecualizador
+//   cutefish-music-coretest internet build/cutefish-music-backend
 #include "core/backend.h"
 #include "core/catalog.h"
 #include "core/downloads.h"
+#include "core/equalizer.h"
 #include "core/fileopener.h"
 #include "core/instance.h"
 #include "core/locallibrary.h"
@@ -14,6 +15,7 @@
 #include "core/player.h"
 #include "core/streamingengine.h"
 #include "core/tagreader.h"
+#include "i18n.h"
 
 #include "base/event_loop.h"
 #include "base/file.h"
@@ -26,6 +28,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -33,6 +36,7 @@
 #include <filesystem>
 #include <fstream>
 #include <optional>
+#include <string_view>
 
 namespace fs = std::filesystem;
 using namespace std::chrono_literals;
@@ -121,7 +125,7 @@ static core::TrackId idOf(const core::Library& library, const std::string& title
 
 static void testLibrary()
 {
-    cutefish::base::file::TemporaryDirectory temporary(fs::temp_directory_path().string(), "reproductor-");
+    cutefish::base::file::TemporaryDirectory temporary(fs::temp_directory_path().string(), "cutefish-music-");
     const fs::path base = temporary.path();
     const fs::path music = base / "música";
     const std::string database = (base / "datos" / "biblioteca.db").string();
@@ -165,7 +169,7 @@ static void testLibrary()
     };
     check(albums.size() == 4, "detecta los álbumes");
     check(album("Mareas").tracks.size() == 2 && album("Mareas").artist == "Costa Lenta", "un invitado no parte el álbum");
-    check(album("Éxitos").tracks.size() == 2 && album("Éxitos").artist == "Varios artistas", "reconoce una recopilación");
+    check(album("Éxitos").tracks.size() == 2 && album("Éxitos").artist == i18n::tr("Varios artistas"), "reconoce una recopilación");
     check(album("Disco").artist == "La Banda", "respeta el artista del álbum");
     check(fs::exists(album("Mareas").cover) && album("Mareas").cover.starts_with(covers), "saca la carátula del archivo");
     check(album("Éxitos").cover.ends_with("folder.jpg"), "usa la imagen de la carpeta");
@@ -180,6 +184,23 @@ static void testLibrary()
     library->removeFromPlaylist(list, {orilla});
     library->renamePlaylist(list, "Coche");
 
+    // Me gusta: se guarda con la canción y avisa del cambio.
+    {
+        int likedEvents = 0;
+        auto likedSubscription = library->likedChanged.connect([&](core::TrackId) { ++likedEvents; });
+        library->setLiked(orilla, true);
+        check(library->track(orilla) && library->track(orilla)->liked && likedEvents == 1,
+              "marca una canción con me gusta");
+        core::Track onlineSong;
+        onlineSong.title = "De YouTube";
+        onlineSong.videoId = "video1";
+        const core::TrackId online = library->addOnline(onlineSong);
+        library->setLiked(online, true);
+        check(library->track(online) && library->track(online)->liked, "las de YouTube sin guardar también lo recuerdan");
+        library->setLiked(online, false);
+        check(library->track(online) && !library->track(online)->liked, "y se desmarcan");
+    }
+
     // Lo guardado sigue al volver a abrir.
     finished.reset();
     library.reset();
@@ -189,6 +210,9 @@ static void testLibrary()
     check(library->playlists().size() == 1 && library->playlists()[0].name == "Coche"
                   && library->playlists()[0].tracks == std::vector {sol, playa},
           "las listas se guardan");
+    check(library->track(orilla) && library->track(orilla)->liked, "el me gusta se guarda");
+    library->setLiked(orilla, false);
+    check(library->track(orilla) && !library->track(orilla)->liked, "y se quita");
 
     // Cambios en la carpeta.
     writeSong(music / "Mareas/3.wav", {"Bajamar", "Costa Lenta", "Mareas", 3});
@@ -237,7 +261,7 @@ static void testLibrary()
 
 static void testSound()
 {
-    cutefish::base::file::TemporaryDirectory temporary(fs::temp_directory_path().string(), "reproductor-");
+    cutefish::base::file::TemporaryDirectory temporary(fs::temp_directory_path().string(), "cutefish-music-");
     const fs::path base = temporary.path();
     const fs::path music = base / "música";
     EventLoop loop;
@@ -335,11 +359,13 @@ public:
     void setPaused(bool value) override { paused = value; }
     void seek(double seconds) override { start = seconds; }
     void setVolume(double) override {}
+    void setEqualizer(const core::Equalizer& value) override { equalizer = value; }
 
     std::string path;
     double start = 0;
     bool paused = true;
     int loads = 0;
+    core::Equalizer equalizer;
 };
 
 class FakeBackend : public core::Backend
@@ -381,7 +407,7 @@ public:
 // Las canciones de YouTube en la biblioteca, en listas y descargadas.
 static void testOpen()
 {
-    cutefish::base::file::TemporaryDirectory temporary(fs::temp_directory_path().string(), "reproductor-");
+    cutefish::base::file::TemporaryDirectory temporary(fs::temp_directory_path().string(), "cutefish-music-");
     const fs::path base = fs::canonical(temporary.path());
     EventLoop loop;
     writeSong(base / "con espacio & ñ.wav", {"Uno", "Ana", "", 0}, 3);
@@ -424,7 +450,7 @@ static void testOpen()
 static void testSaved()
 {
     using cutefish::base::json::Value;
-    cutefish::base::file::TemporaryDirectory temporary(fs::temp_directory_path().string(), "reproductor-");
+    cutefish::base::file::TemporaryDirectory temporary(fs::temp_directory_path().string(), "cutefish-music-");
     const fs::path base = temporary.path();
     const std::string database = (base / "biblioteca.db").string();
     const std::string covers = (base / "caratulas").string();
@@ -560,7 +586,7 @@ static void testSaved()
 static void testYoutube()
 {
     using cutefish::base::json::Value;
-    const fs::path base = fs::temp_directory_path() / ("apolo-youtube-" + std::to_string(getpid()));
+    const fs::path base = fs::temp_directory_path() / ("cutefish-music-youtube-" + std::to_string(getpid()));
     fs::create_directories(base);
     EventLoop loop;
 
@@ -679,7 +705,7 @@ static void testLyrics()
 // Contra YouTube, sin simular nada. No la corre ctest: depende de internet.
 static void testInternet(const std::string& program)
 {
-    const fs::path base = fs::temp_directory_path() / ("apolo-internet-" + std::to_string(getpid()));
+    const fs::path base = fs::temp_directory_path() / ("cutefish-music-internet-" + std::to_string(getpid()));
     EventLoop loop;
     core::LocalLibrary library((base / "biblioteca.db").string(), (base / "caratulas").string());
     core::Backend backend(program, (base / "youtube").string());
@@ -760,6 +786,120 @@ static void testInternet(const std::string& program)
     fs::remove_all(base);
 }
 
+static void testEqualizer()
+{
+    check(core::Equalizer::kBands == 9, "nueve bandas");
+    check(core::Equalizer::kFrequencies == std::array {62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000},
+          "de 62 Hz a 16 kHz");
+    core::Equalizer equalizer;
+    check(!equalizer.active() && equalizer.filter().empty(), "plano al inicio, sin filtro");
+
+    equalizer.setGain(0, 6);
+    equalizer.setGain(4, -3.5);
+    equalizer.setGain(8, 30);
+    check(equalizer.active() && equalizer.gain(8) == core::Equalizer::kMaxGain, "limita la ganancia a +12 dB");
+    equalizer.setGain(8, -99);
+    check(equalizer.gain(8) == core::Equalizer::kMinGain, "y a −12 dB");
+    equalizer.setGain(0, 6);
+    equalizer.setGain(4, -3.5);
+    equalizer.setGain(8, 2);
+    const std::string filter = equalizer.filter();
+    bool all = filter.starts_with("lavfi=[");
+    for (const int frequency : core::Equalizer::kFrequencies)
+        all = all && filter.find("equalizer=f=" + std::to_string(frequency) + ":") != std::string::npos;
+    check(all && filter.find("aresample=48000") != std::string::npos, "una cadena lavfi con las nueve bandas");
+
+    const std::string saved = equalizer.serialize();
+    const core::Equalizer restored = core::Equalizer::deserialize(saved);
+    check(restored.gains() == equalizer.gains(), "guarda y recupera las bandas");
+    check(core::Equalizer::deserialize("").gains() == std::array<double, core::Equalizer::kBands> {}, "texto vacío: plano");
+    equalizer.reset();
+    check(!equalizer.active() && equalizer.filter().empty(), "restablecer lo deja plano");
+
+    // Presets: nombres conocidos, plano primero y todas las bandas en rango.
+    const auto& presets = core::Equalizer::presets();
+    auto named = [&](const char* name) {
+        return std::any_of(presets.begin(), presets.end(),
+                           [name](const core::EqualizerPreset& preset) { return std::string_view(preset.name) == name; });
+    };
+    check(presets.size() >= 6 && named("Plano") && named("Graves") && named("Clásica") && named("Dance") &&
+              named("Rock") && named("Agudos") && named("Voz"),
+          "incluye presets de graves, clásica, dance, rock, agudos y voz");
+    bool inRange = true;
+    for (const core::EqualizerPreset& preset : presets) {
+        for (double gain : preset.gains)
+            inRange = inRange && gain >= core::Equalizer::kMinGain && gain <= core::Equalizer::kMaxGain;
+    }
+    check(inRange, "las bandas de los presets caben en ±12 dB");
+    check(!presets.empty() && presets.front().gains == std::array<double, core::Equalizer::kBands> {},
+          "el primer preset es plano");
+    check(equalizer.presetIndex() == 0, "un ecualizador plano reconoce el preset Plano");
+    const auto rock = std::find_if(presets.begin(), presets.end(),
+                                   [](const core::EqualizerPreset& preset) { return std::string_view(preset.name) == "Rock"; });
+    check(rock != presets.end(), "existe el preset Rock");
+    if (rock != presets.end()) {
+        core::Equalizer withRock;
+        withRock.setGains(rock->gains);
+        check(withRock.presetIndex() == int(rock - presets.begin()) && withRock.active(),
+              "reconoce el preset Rock y activa el filtro");
+        withRock.setGain(4, 1.5);
+        check(withRock.presetIndex() == -1, "si se mueve una banda pasa a personalizado");
+    }
+
+    // Presets propios: se guardan y recuperan para la configuración.
+    const core::EqualizerPreset own {"Mi graves", {6, 5, 4, 2, 0, 0, 0, -1, -2}, true};
+    const std::optional<core::EqualizerPreset> back =
+            core::Equalizer::decodeCustomPreset(core::Equalizer::encodeCustomPreset(own.name, own.gains));
+    check(back && back->custom && back->name == own.name && back->gains == own.gains,
+          "guarda y recupera un preset propio");
+    const std::vector<std::string> stored = core::Equalizer::encodeCustomPresets({presets.front(), own});
+    check(stored.size() == 1, "solo guarda los presets propios");
+    const std::vector<core::EqualizerPreset> customs = core::Equalizer::decodeCustomPresets(stored);
+    check(customs.size() == 1 && customs[0].custom && customs[0].name == "Mi graves" && customs[0].gains == own.gains,
+          "recupera la lista de presets propios");
+    const std::vector<core::EqualizerPreset> cleaned =
+            core::Equalizer::decodeCustomPresets({"A\t1,2,3,4,5,6,7,8,9", "A\t0,0,0,0,0,0,0,0,0", "roto"});
+    check(cleaned.size() == 1 && cleaned[0].name == "A" && cleaned[0].gains[0] == 0,
+          "reemplaza por nombre y descarta entradas rotas");
+
+    // El envoltorio de YouTube pasa el ecualizador al motor de sonido.
+    FakeBackend streamingBackend;
+    auto inner = std::make_unique<FakeEngine>();
+    FakeEngine* innerPtr = inner.get();
+    core::StreamingEngine streaming(std::move(inner), streamingBackend);
+    core::Equalizer applied;
+    applied.setGain(2, 5);
+    streaming.setEqualizer(applied);
+    check(innerPtr->equalizer.filter() == applied.filter(), "StreamingEngine reenvía el ecualizador");
+
+    // mpv acepta el filtro y sigue sonando, también con un WAV de 8 kHz.
+    cutefish::base::file::TemporaryDirectory temporary(fs::temp_directory_path().string(), "cutefish-music-");
+    const fs::path base = temporary.path();
+    EventLoop loop;
+    writeTone(base / "tono.wav", 2.0);
+    std::optional<core::LocalLibrary> library(std::in_place, (base / "biblioteca.db").string(), (base / "caratulas").string());
+    library->import({base.string()});
+    waitFor(loop, [&] { return !library->isImporting(); });
+    check(library->tracks().size() == 1, "prepara la canción de prueba");
+    if (library->tracks().empty())
+        return;
+    core::Player player(*library, std::make_unique<core::MpvEngine>(true));
+    int failed = 0;
+    const auto onFailed = player.failed.connect([&](const core::Track&) { ++failed; });
+    player.setEqualizerBand(0, 4);
+    player.setEqualizerBand(8, -4);
+    player.play({library->tracks()[0].id}, 0);
+    check(waitFor(loop, [&] { return player.position() > 0.1; }), "suena con el ecualizador activo");
+    player.setEqualizerBand(4, 6);
+    const double before = player.position();
+    check(waitFor(loop, [&] { return player.position() > before + 0.1; }) && failed == 0,
+          "cambiar una banda en plena reproducción no la corta");
+    player.resetEqualizer();
+    const double flat = player.position();
+    check(waitFor(loop, [&] { return player.position() > flat + 0.1; }) && failed == 0,
+          "y restablecer tampoco");
+}
+
 int main(int argc, char** argv)
 {
     const std::string part = argc > 1 ? argv[1] : "";
@@ -775,6 +915,8 @@ int main(int argc, char** argv)
         testOpen();
     if (part.empty() || part == "letra")
         testLyrics();
+    if (part.empty() || part == "ecualizador")
+        testEqualizer();
     if (part == "internet" && argc > 2)
         testInternet(argv[2]);
     std::printf(failures ? "%d fallos\n" : "todo bien\n", failures);

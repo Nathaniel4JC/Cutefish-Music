@@ -35,6 +35,7 @@ protected:
     const Track* ownTrack(TrackId id) const override;
     const Track* savedTrack(const std::string&) const override { return nullptr; }
     void storeCover(const std::string&, const std::string&) override {}
+    void storeLiked(TrackId id, bool liked) override;
 
 private:
     std::vector<Track> m_tracks;

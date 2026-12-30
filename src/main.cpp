@@ -1,5 +1,6 @@
 #include "core/backend.h"
 #include "core/downloads.h"
+#include "core/equalizer.h"
 #include "core/fileopener.h"
 #include "core/instance.h"
 #include "core/locallibrary.h"
@@ -12,6 +13,7 @@
 #include "views/glyphs.h"
 #include "views/mainwindow.h"
 #include "views/nowplaying.h"
+#include "i18n.h"
 
 #include "base/event_loop.h"
 #include "base/paths.h"
@@ -37,8 +39,23 @@ using namespace cutefish;
 static std::string backendProgram()
 {
     std::error_code error;
-    const auto beside = std::filesystem::read_symlink("/proc/self/exe", error).parent_path() / "apolo-backend";
+    const auto beside = std::filesystem::read_symlink("/proc/self/exe", error).parent_path() / "cutefish-music-backend";
     return std::filesystem::exists(beside, error) ? beside.string() : BACKEND_INSTALLED;
+}
+
+// La primera versión guardaba sus datos bajo "reproductor". Se trasladan una
+// sola vez para conservar la biblioteca, las descargas y la configuración.
+static void migrateLegacyData()
+{
+    namespace fs = std::filesystem;
+    std::error_code error;
+    const auto movePath = [&](const std::string& oldPath, const std::string& newPath) {
+        if (fs::exists(oldPath, error) && !fs::exists(newPath, error))
+            fs::rename(oldPath, newPath, error);
+    };
+    movePath(base::paths::dataHome() + "/reproductor", base::paths::dataHome() + "/cutefish-music");
+    movePath(base::paths::cacheHome() + "/reproductor", base::paths::cacheHome() + "/cutefish-music");
+    movePath(base::paths::cutefishConfig("reproductor"), base::paths::cutefishConfig("cutefish-music"));
 }
 
 // La ventana y lo que sigue sin ella: al cerrarla con música sonando la
@@ -48,17 +65,19 @@ class Session
 public:
     Session(ui::Application& app, core::Instance& instance)
         : m_app(app)
-        , m_library(base::paths::dataHome() + "/reproductor/biblioteca.db", base::paths::cacheHome() + "/reproductor/caratulas")
-        , m_backend(backendProgram(), base::paths::cacheHome() + "/reproductor/youtube")
-        , m_covers(m_library, m_backend, base::paths::cacheHome() + "/reproductor/youtube/caratulas")
-        , m_downloads(m_library, m_backend, base::paths::dataHome() + "/reproductor/descargas")
+        , m_library(base::paths::dataHome() + "/cutefish-music/biblioteca.db", base::paths::cacheHome() + "/cutefish-music/caratulas")
+        , m_backend(backendProgram(), base::paths::cacheHome() + "/cutefish-music/youtube")
+        , m_covers(m_library, m_backend, base::paths::cacheHome() + "/cutefish-music/youtube/caratulas")
+        , m_downloads(m_library, m_backend, base::paths::dataHome() + "/cutefish-music/descargas")
         , m_player(m_library, std::make_unique<core::StreamingEngine>(std::make_unique<core::MpvEngine>(), m_backend))
         , m_opener(m_library, m_player)
-        , m_settings(base::paths::cutefishConfig("reproductor"))
+        , m_settings(base::paths::cutefishConfig("cutefish-music"))
         , m_mpris(app.sessionBus(), m_player)
         , m_notifier(app.sessionBus(), m_player)
     {
         m_player.setVolume(m_settings.doubleValue("player/volume", m_player.volume()));
+        m_player.setEqualizerGains(core::Equalizer::deserialize(m_settings.stringValue("equalizer/bands")).gains());
+        m_customPresets = core::Equalizer::decodeCustomPresets(m_settings.stringListValue("equalizer/presets"));
         m_player.setShuffle(m_settings.boolValue("player/shuffle"));
         m_player.setRepeat(core::Repeat(std::clamp<int64_t>(m_settings.intValue("player/repeat"), 0, 2)));
         m_notifier.setEnabled(m_settings.boolValue("player/notifications", true));
@@ -85,6 +104,7 @@ public:
         m_saving.setSingleShot(true);
         m_saving.setInterval(std::chrono::seconds(1));
         m_saving.onTimeout = [this] { remember(); };
+        m_equalizerChanged = m_player.equalizerChanged.connect([this] { m_saving.start(); });
         m_changed = m_player.changed.connect([this] {
             m_saving.start();
             // Sin ventana ni canción no quedaría nada a la vista.
@@ -106,6 +126,8 @@ public:
     void remember()
     {
         m_settings.setValue("player/volume", m_player.volume());
+        m_settings.setValue("equalizer/bands", m_player.equalizer().serialize());
+        m_settings.setValue("equalizer/presets", core::Equalizer::encodeCustomPresets(m_customPresets));
         m_settings.setValue("player/shuffle", m_player.shuffle());
         m_settings.setValue("player/repeat", int(m_player.repeat()));
         m_settings.setValue("player/notifications", m_notifier.isEnabled());
@@ -125,6 +147,12 @@ private:
         m_window->onNotifies = [this](bool notifies) {
             m_notifier.setEnabled(notifies);
             remember();
+        };
+        m_window->equalizerPresets = m_customPresets;
+        m_window->onEqualizerPresets = [this](const std::vector<core::EqualizerPreset>& presets) {
+            m_customPresets = presets;
+            m_settings.setValue("equalizer/presets", core::Equalizer::encodeCustomPresets(m_customPresets));
+            m_settings.sync();
         };
         m_window->window().onCloseRequested = [this] { closeWindow(); };
         if (m_destination)
@@ -150,8 +178,8 @@ private:
             if (!m_settings.boolValue("window/explained")) {
                 m_settings.setValue("window/explained", true);
                 m_settings.sync();
-                m_notifier.notify("La música sigue sonando",
-                                  "Contrólala desde la barra superior. Para salir, clic derecho en la canción.");
+                m_notifier.notify(i18n::tr("La música sigue sonando"),
+                                  i18n::tr("Contrólala desde la barra superior. Para salir, clic derecho en la canción."));
             }
         });
     }
@@ -163,6 +191,7 @@ private:
     core::Downloads m_downloads;
     core::Player m_player;
     core::FileOpener m_opener;
+    std::vector<core::EqualizerPreset> m_customPresets;
     base::Settings m_settings;
     core::Mpris m_mpris;
     core::Notifier m_notifier;
@@ -173,12 +202,15 @@ private:
     bool m_closing = false;
     base::Timer m_saving;
     base::Subscription m_changed;
+    base::Subscription m_equalizerChanged;
 };
 
 int main(int argc, char** argv)
 {
+    i18n::init();
+    migrateLegacyData();
     ui::Application app(argc, argv);
-    app.setApplicationId("apolo-cutefish");
+    app.setApplicationId("cutefish-music");
     // mpv necesita el punto decimal, también si cambia el idioma.
     const auto language = app.languageChanged.connect([] { std::setlocale(LC_NUMERIC, "C"); });
     views::registerGlyphs();
@@ -191,7 +223,7 @@ int main(int argc, char** argv)
     case core::Instance::Result::Forwarded:
         return 0;
     case core::Instance::Result::Failed:
-        std::fprintf(stderr, "reproductor: ya está abierto, pero no responde\n");
+        std::fprintf(stderr, "cutefish-music: ya está abierto, pero no responde\n");
         return 1;
     }
 
@@ -202,7 +234,7 @@ int main(int argc, char** argv)
         session.remember();
         return result;
     } catch (const std::exception& error) {
-        std::fprintf(stderr, "reproductor: %s\n", error.what());
+        std::fprintf(stderr, "cutefish-music: %s\n", error.what());
         return 1;
     }
 }

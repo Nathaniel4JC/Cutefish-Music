@@ -8,6 +8,7 @@
 #include <vector>
 
 namespace cutefish::ui {
+class HeaderBackdrop;
 class ListView;
 class Menu;
 }
@@ -45,6 +46,10 @@ public:
     void setEmptyText(const std::string& text);
     // La canción que suena, o si está en pausa, cambió.
     void refresh();
+    // Alto de las barras fijas sobre la lista, desde la que se desplaza.
+    // 0 para una tabla incrustada bajo una cabecera propia.
+    void setTopInset(double inset);
+    double topInset() const { return m_topInset; }
 
     // En el orden en que se ven.
     const std::vector<core::TrackId>& tracks() const { return m_tracks; }
@@ -107,10 +112,12 @@ private:
     int m_cursor = -1;
     int m_anchor = -1;
 
-    Header* m_header;
     cutefish::ui::ListView* m_list;
+    cutefish::ui::HeaderBackdrop* m_backdrop;
+    Header* m_header;
     cutefish::ui::Label* m_empty;
     std::unique_ptr<cutefish::ui::Menu> m_menu;
+    double m_topInset = kWindowHeaderHeight;
 };
 
 } // namespace views

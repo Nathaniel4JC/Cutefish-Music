@@ -1,91 +1,94 @@
-<p align="center">
-  <img src="iconos-svg/app/apolo-cutefish.svg" alt="" width="96">
-</p>
+[![español](https://img.shields.io/badge/idioma-espa%C3%B1ol-blue)](README.es.md)
 
-<h1 align="center">Apolo Cutefish</h1>
+# Music
 
-<p align="center">Tu música y la de YouTube, en un solo reproductor para Cutefish.</p>
+Your music and YouTube's, in one player for Cutefish.
 
-![La lista de canciones](docs/canciones.png)
+Codename: `cutefish-music`. Based on [Apolo Cutefish](https://github.com/RicardoSync/apolo-cutefish).
 
-## Qué es
+[![Song list](docs/canciones.png)](docs/canciones.png)
 
-Un reproductor de música para el escritorio Cutefish, al estilo del iTunes
-clásico. Reúne en la misma biblioteca los archivos de tu computadora y las
-canciones de YouTube, que puedes escuchar con internet o descargar.
+## What is it
 
-- **Tu música**: lee tus carpetas y la ordena por canciones, álbumes, artistas
-  y géneros, con sus carátulas. Tus archivos nunca se modifican.
-- **YouTube**: busca canciones, álbumes, artistas y playlists; reproduce, guarda
-  y descarga, sin cuenta.
-- **Artistas**: entra a su canal y escucha solo sus temas.
-- **Letra**: sigue la música palabra por palabra sobre la carátula desenfocada.
-- **Listas**: mezclan canciones de tu disco y de YouTube.
-- **Lo de siempre**: aleatorio, repetir, cola, teclas multimedia, arrastrar y
-  soltar, tema claro y oscuro.
+A music player for the Cutefish desktop, in the style of classic iTunes. It brings together the files on your computer and YouTube songs in the same library, so you can listen with an internet connection or download them for offline use.
 
-## Para quién
+- **Your music**: reads your folders and organizes them by songs, albums, artists and genres, with cover art. Your files are never modified.
+- **YouTube**: search for songs, albums, artists and playlists; play, save and download them without an account.
+- **Artists**: open their channel and listen only to their tracks.
+- **Lyrics**: follow along word by word over a blurred cover.
+- **Playlists**: mix songs from your disk and from YouTube.
+- **Equalizer**: nine bands from 62 Hz to 16 kHz (−12 to +12 dB), with presets (Flat, Bass, Classical, Dance, Rock, Treble…) and your own saved presets, in a frosted-glass popup window from the "Controls" menu or with Ctrl+Shift+E.
+- **Floating controls**: the full-height sidebar runs to the bottom, and playback controls float over the content in a more rounded frosted panel that shows just the song and timeline until the pointer hovers over it, then expands with the transport and volume controls.
+- **Likes**: heart songs from the playback panel, the lyrics page, the album header or in a fixed column beside each song's name in lists (revealed on hover); saved in the library and collected in the **Favourites** page below Recently Added.
+- **Frosted top bar**: content scrolling beneath the header blurs and fades in behind it with the Cutefish toolkit `HeaderBackdrop`.
+- **The essentials**: shuffle, repeat, queue, media keys, drag and drop, light and dark themes.
 
-Para quien usa Cutefish y quiere una aplicación hecha para su escritorio, no
-una página web dentro de una ventana. También para quien tiene su música en
-carpetas y completa con YouTube lo que le falta.
+This edition starts at version **0.0.1** and bumps the last number with every change.
 
-## Por qué
+## Who it's for
 
-[Apolo Music](https://github.com/RicardoSync/Apolo-Music) ya existía para
-el teléfono. Apolo Cutefish lleva la misma idea al escritorio: escrita en C++
-con el toolkit de Cutefish, y con el mismo servicio de YouTube en Dart.
+For anyone using Cutefish who wants an application made for their desktop, not a web page inside a window. Also for those who keep their music in folders and fill in the gaps with YouTube.
 
-## Instalar
+## Why
 
-Para Debian 13 con Cutefish, en computadoras de 64 bits (amd64). Descarga el
-`.deb` de la [última versión](https://github.com/RicardoSync/apolo-cutefish/releases/latest)
-e instálalo desde la carpeta donde quedó:
+[Apolo Music](https://github.com/RicardoSync/Apolo-Music) already existed for the phone. Music (codename `cutefish-music`) brings the same idea to the desktop: written in C++ with the Cutefish toolkit, backed by the same YouTube service in Dart.
 
-```sh
-sudo apt install ./apolo-music-cutefish-0.3.0.deb
+## Language
+
+This build includes both **English** (default) and **Spanish** translations.
+
+- English is used by default; the YouTube service also requests English metadata.
+- To use the original Spanish interface, launch the app with:
+
+  ```sh
+  CUTEFISH_MUSIC_LANG=es cutefish-music
+  ```
+
+  (or `CUTEFISH_MUSIC_LANG=es cutefish-music` if you built it from source; `APOLO_LANG=es` is also accepted).
+
+## Install
+
+For Debian 13 with Cutefish, on 64-bit (amd64) computers. Download the `.deb` from the [latest release](https://github.com/RicardoSync/apolo-cutefish/releases/latest) and install it from the folder where it was saved:
+
+```
+sudo apt install ./cutefish-music-0.0.9.deb
 ```
 
-`apt` trae lo que falte. Aparece en el lanzador como **Apolo Cutefish**. Para
-quitarla: `sudo apt remove apolo-music-cutefish`; tu biblioteca y tus descargas
-se conservan.
+`apt` installs any missing dependencies. It appears in the launcher as **Music**. To uninstall: `sudo apt remove cutefish-music`; your library and downloads are kept.
 
-Si antes la compilaste en tu usuario, quita esa copia para que el lanzador abra
-la del paquete:
+If you previously compiled it in your user account, remove that copy so the launcher opens the packaged version:
 
-```sh
+```
 rm -r ~/.local/bin/reproductor ~/.local/libexec/apolo-cutefish \
     ~/.local/share/reproductor/logos \
     ~/.local/share/applications/apolo-cutefish.desktop \
     ~/.local/share/icons/hicolor/scalable/apps/apolo-cutefish.svg
 ```
 
-## Compilar
+## Build from source
 
-**1. Dependencias.** `cutefish-toolkit` viene en el repositorio de Cutefish; si
-usas ese escritorio, ya lo tienes configurado.
+**1. Dependencies.** `cutefish-toolkit` comes from the Cutefish repository; if you use that desktop, it is already configured.
 
-```sh
+```
 sudo apt install git curl unzip build-essential cmake ninja-build pkg-config \
     cutefish-toolkit libmpv-dev libtag-dev libsqlite3-dev
 ```
 
-TagLib debe ser 2.0 o posterior.
+TagLib must be 2.0 or later.
 
-**2. El SDK de Dart**, para la parte de YouTube. Solo se usa al compilar. Si ya
-tienes `dart` en el PATH, salta este paso.
+**2. The Dart SDK**, for the YouTube part. Only needed at build time. If you already have `dart` in your PATH, skip this step.
 
-```sh
+```
 mkdir -p ~/.local/opt
 curl -Lo /tmp/dart.zip https://storage.googleapis.com/dart-archive/channels/stable/release/latest/sdk/dartsdk-linux-x64-release.zip
 unzip -q /tmp/dart.zip -d ~/.local/opt
 ```
 
-Sin Dart también se compila, solo con la música local.
+It also builds without Dart, with local music only.
 
-**3. Compilar e instalar** en tu usuario, sin sudo:
+**3. Build and install** in your user account, without sudo:
 
-```sh
+```
 git clone https://github.com/RicardoSync/apolo-cutefish.git
 cd apolo-cutefish
 cmake -S . -B build -G Ninja -DCMAKE_INSTALL_PREFIX=$HOME/.local
@@ -93,103 +96,96 @@ cmake --build build
 cmake --install build
 ```
 
-Aparece en el lanzador como **Apolo Cutefish**. Para actualizarla, haz
-`git pull` y repite los dos últimos comandos.
+It appears in the launcher as **Music**. Existing libraries and settings under the old `reproductor` name are moved automatically on first launch. To update, run `git pull` and repeat the last two commands.
 
-## Usar
+## Usage
 
-| Para…                                  | Haz esto                                                        |
-|----------------------------------------|-----------------------------------------------------------------|
-| Añadir música                          | El botón + de arriba, Ctrl+O, o arrastra carpetas a la ventana  |
-| Buscar en YouTube                      | «Buscar» en la barra lateral, o Ctrl+6; elige una sugerencia o pulsa Intro |
-| Buscar álbumes, artistas o playlists   | Los filtros debajo del buscador de YouTube                      |
-| Escuchar solo a un artista             | Doble clic en una canción de la búsqueda: al terminar siguen las suyas. En cualquier otra, clic derecho, «Reproducir solo a este artista» |
-| Entrar al canal de un artista          | Clic en su nombre en el panel de abajo, o clic derecho en una canción, «Ir al artista» |
-| Controlarla desde la barra superior    | Clic en el título de la canción, junto al reloj; con clic derecho, un menú corto. También en el menú del dock |
-| Seguir oyendo sin la ventana           | Ciérrala con la música sonando; vuelve desde la barra superior. Para salir: Ctrl+Q, o «Salir» con clic derecho en la barra |
-| Abrir un archivo de música             | Doble clic en Archivos: se añade a la biblioteca y suena        |
-| Apagar los avisos de cada canción      | Menú «Controles», «Avisar al cambiar de canción»                |
-| Ver la letra                           | Clic en la carátula del panel de abajo, o Ctrl+L                |
-| Saltar a una parte de la canción       | Clic en esa línea de la letra                                   |
-| Guardar una canción de YouTube         | El botón + de su fila                                           |
-| Descargarla para oírla sin internet    | La nube de su fila                                              |
-| Crear una lista o añadir a ella        | Clic derecho en las canciones, «Añadir a la lista»              |
-| Descargar lo de YouTube de una lista   | Clic derecho en la lista, «Descargar»                           |
-| Elegir varias canciones                | Ctrl o Mayús al hacer clic                                      |
-| Pausar o cambiar de canción            | Espacio, Ctrl+→ y Ctrl+←                                        |
+| To… | Do this |
+| --- | --- |
+| Add music | The + button at the top, Ctrl+O, or drag folders into the window |
+| Search YouTube | "Search" in the sidebar, or Ctrl+6; choose a suggestion or press Enter |
+| Search albums, artists or playlists | The filters below the YouTube search box |
+| Listen to only one artist | Double-click a song in search results: when it ends, only their tracks follow. On any other song, right-click, "Play Only This Artist" |
+| Open an artist's channel | Click their name in the bottom panel, or right-click a song, "Go to artist" |
+| Control it from the top bar | Click the song title next to the clock; right-click for a short menu. Also available in the dock menu |
+| Keep listening without the window | Close it while music is playing; bring it back from the top bar. To quit: Ctrl+Q, or "Quit" from the top-bar right-click menu |
+| Open a music file | Double-click in Files: it is added to the library and starts playing |
+| Turn off per-song notifications | "Controls" menu, "Notify on Song Change" |
+| Adjust the equalizer | "Controls" menu, "Equalizer" or Ctrl+Shift+E: nine bands from 62 Hz to 16 kHz, presets, −12 to +12 dB |
+| View lyrics | Click the cover in the bottom panel, or Ctrl+L |
+| Jump to a part of the song | Click that line of the lyrics |
+| Save a YouTube song | The + button on its row |
+| Download it for offline listening | The cloud button on its row |
+| Create a playlist or add to one | Right-click songs, "Add to Playlist" |
+| Download the YouTube songs of a playlist | Right-click the playlist, "Download" |
+| Select multiple songs | Ctrl or Shift while clicking |
+| Pause or skip tracks | Space, Ctrl+→ and Ctrl+← |
 
-El icono de cada canción de YouTube dice cómo está: **+** sin guardar, **nube**
-guardada pero necesita internet, **flecha** descargándose y **palomita**
-disponible sin conexión.
+The icon on each YouTube song shows its state: **+** not saved, **cloud** saved but needs internet, **arrow** downloading, **check mark** available offline.
 
-![Los álbumes](docs/albumes.png)
+[![Albums](docs/albumes.png)](docs/albumes.png)
 
-### Dónde se guarda
+### Where things are stored
 
-| Qué                          | Dónde                                         |
-|------------------------------|-----------------------------------------------|
-| Biblioteca y listas          | `~/.local/share/reproductor/biblioteca.db`    |
-| Descargas de YouTube (.m4a)  | `~/.local/share/reproductor/descargas`        |
-| Carátulas y letras           | `~/.cache/reproductor`                        |
+| What | Where |
+| --- | --- |
+| Library and playlists | `~/.local/share/cutefish-music/biblioteca.db` |
+| YouTube downloads (.m4a) | `~/.local/share/cutefish-music/descargas` |
+| Covers and lyrics | `~/.cache/cutefish-music` |
 
-## Sobre YouTube
+## About YouTube
 
-Apolo Cutefish no está afiliada a YouTube ni a Google y no usa una API oficial,
-así que la búsqueda o la reproducción pueden fallar cuando YouTube cambie algo.
-Respeta los derechos de los artistas y las condiciones de YouTube, que limitan
-las descargas.
+Music is not affiliated with YouTube or Google and does not use an official API, so searching or playback may fail when YouTube changes something. Respect artists' rights and YouTube's terms, which limit downloads.
 
-## Sobre las letras
+## About lyrics
 
-Vienen de [Unison](https://unison.betterlyrics.org),
-[LRCLIB](https://lrclib.net) y YouTube Music. Al abrir la letra se les envían el
-título, el artista, el álbum y la duración de la canción, también si es de tu
-disco; nunca el archivo ni su ruta. Muchas solo dicen cuándo empieza cada línea:
-ahí el avance por palabras es una estimación.
+Lyrics come from [Unison](https://unison.betterlyrics.org), [LRCLIB](https://lrclib.net) and YouTube Music. When you open the lyrics, the title, artist, album and duration of the song are sent to them — including songs from your disk; the file itself and its path are never sent. Many providers only indicate when each line starts: in those cases word-by-word progress is estimated.
 
-## Desarrollo
+## Not currently planned
 
-- `src/core`: biblioteca, cola, descargas y motor de sonido; no conoce la interfaz.
-- `src/views`: la ventana y sus páginas.
-- `backend`: el servicio de YouTube, en Dart, que corre en un proceso aparte;
-  su protocolo está en [backend/README.md](backend/README.md).
-- `src/version.cpp`: nombre, versión y créditos.
+**Spotify integration is not currently planned.** Spotify's official API does not allow full-track playback for free accounts or native streaming in third-party apps, and Premium full playback would require an unofficial client or controlling the separate Spotify app. It is therefore out of scope for now.
 
-Las pruebas no necesitan pantalla, tarjeta de sonido ni internet, y dejan una
-captura de cada pantalla en `build/capturas`:
+## Development
 
-```sh
+- `src/core`: library, queue, downloads and audio engine; knows nothing about the interface.
+- `src/i18n.h`, `src/i18n.cpp`, `backend/lib/i18n.dart`: English/Spanish translations (`CUTEFISH_MUSIC_LANG`).
+- `src/views`: the window and its pages.
+- `backend`: the YouTube service, in Dart, running in a separate process; its protocol is in [backend/README.md](backend/README.md).
+- `src/version.cpp`: name, version and credits (version 0.0.x, bumped on every change).
+- `src/core/equalizer.*` and `src/views/equalizerdialog.*`: nine-band equalizer (mpv `lavfi` filters), presets and its popup.
+- `src/views/playerbar.*`: floating rounded playback panel over the content area.
+
+The tests need no screen, sound card or internet, and save a screenshot of each screen in `build/capturas`:
+
+```
 ctest --test-dir build -j6 --output-on-failure
 ```
 
-Esta otra busca, reproduce y descarga de YouTube de verdad:
+This other test actually searches, plays and downloads from YouTube:
 
-```sh
-./build/reproductor-coretest internet build/apolo-backend
+```
+./build/cutefish-music-coretest internet build/cutefish-music-backend
 ```
 
-### Crear el instalador
+### Create the installer
 
-```sh
+```
 packaging/compilar-deb.sh
 ```
 
-Compila, pasa las pruebas y deja `build/apolo-music-cutefish-<versión>.deb`. La
-versión sale de `src/version.cpp`. Con `--sin-pruebas` va más rápido.
+Builds, runs the tests and leaves `build/cutefish-music-<version>.deb`. The version comes from `src/version.cpp`. Use `--sin-pruebas` to skip the tests.
 
-Falta por hacer: inicio con recomendaciones y radio.
+Still to do: a start page with recommendations and radio.
 
-## Créditos
+## Credits
 
-- **[ytm-rs](https://github.com/grapedjuice/aeri)**, hoy llamado aeri, de
-  [grapedjuice](https://github.com/grapedjuice) y sus colaboradores: el servicio
-  de YouTube es una adaptación a Dart de su trabajo. Sin ese proyecto, esta parte
-  no existiría.
-- **Ing. Ricardo Escobedo**, Software Escobedo: desarrollo y diseño.
-- **Unison** y **LRCLIB**: las letras.
-- Hecha con Cutefish Toolkit, [mpv](https://mpv.io),
-  [TagLib](https://taglib.org) y [SQLite](https://sqlite.org).
+- **[ytm-rs](https://github.com/grapedjuice/aeri)**, now called aeri, by [grapedjuice](https://github.com/grapedjuice) and contributors: the YouTube service is a Dart adaptation of their work. Without that project, this part would not exist.
+- **Ing. Ricardo Escobedo**, Software Escobedo: original Apolo Cutefish development and design.
+- **Nathaniel4JC**: this edition (English translation, Music rebrand, nine-band equalizer with presets, floating controls panel, About page).
+- **Unison** and **LRCLIB**: lyrics.
+- Built with Cutefish Toolkit, [mpv](https://mpv.io), [TagLib](https://taglib.org) and [SQLite](https://sqlite.org).
+- English translation, rebrand to Music, equalizer and About page: AI-assisted contribution based on the original Spanish strings.
 
-## Licencia
+## License
 
-[GPL-3.0](LICENSE), la misma de ytm-rs y Apolo Music.
+[GPL-3.0](LICENSE), the same as ytm-rs and Apolo Music.

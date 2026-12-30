@@ -1,5 +1,7 @@
 #include "core/backend.h"
 
+#include "i18n.h"
+
 #include "core/catalog.h"
 
 #include "base/event_loop.h"
@@ -32,7 +34,7 @@ bool Backend::start()
     m_process->setStandardInputOpen(true);
     m_process->setStandardErrorForwarded(true);
     m_process->onStandardOutput = [this](std::string_view text) { read(text); };
-    m_process->onFinished = [this](int, bool) { failPending("El servicio de YouTube se detuvo"); };
+    m_process->onFinished = [this](int, bool) { failPending(i18n::tr("El servicio de YouTube se detuvo")); };
     return m_process->start(m_program, {m_cacheDirectory});
 }
 
@@ -45,7 +47,7 @@ void Backend::call(const std::string& method, json::Value params, Answer answer)
     request.insert("method", method);
     request.insert("params", std::move(params));
     if (!start() || !m_process->writeStandardInput(request.serialize() + "\n"))
-        failPending("No se pudo abrir el servicio de YouTube");
+        failPending(i18n::tr("No se pudo abrir el servicio de YouTube"));
 }
 
 void Backend::read(std::string_view text)

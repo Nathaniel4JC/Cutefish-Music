@@ -18,6 +18,8 @@ public:
     void setPaused(bool paused) override;
     void seek(double seconds) override;
     void setVolume(double) override {}
+    void setEqualizer(const Equalizer& equalizer) override { m_equalizer = equalizer; }
+    const Equalizer& equalizer() const { return m_equalizer; }
 
 private:
     void tick();
@@ -26,6 +28,7 @@ private:
     std::chrono::steady_clock::time_point m_last;
     double m_position = 0;
     double m_duration = 0;
+    Equalizer m_equalizer;
 };
 
 } // namespace core

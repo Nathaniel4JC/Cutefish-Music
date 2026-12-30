@@ -1,5 +1,7 @@
 #include "views/namedialog.h"
 
+#include "i18n.h"
+
 #include "ui/dialog_window.h"
 #include "ui/text_field.h"
 #include "ui/window.h"
@@ -21,12 +23,12 @@ class NameDialog::Content : public View
 public:
     Content(const std::string& name, const std::string& acceptText)
         : field(addChild<TextField>(name))
-        , cancel(addChild<DialogButton>("Cancelar"))
+        , cancel(addChild<DialogButton>(i18n::tr("Cancelar")))
         , accept(addChild<DialogButton>(acceptText, true))
     {
         field->setName("name");
         accept->setName("accept");
-        field->setPlaceholder("Nombre de la lista");
+        field->setPlaceholder(i18n::tr("Nombre de la lista"));
         field->onTextChanged = [this] { accept->setEnabled(!trimmed(field->text()).empty()); };
         field->onTextChanged();
     }

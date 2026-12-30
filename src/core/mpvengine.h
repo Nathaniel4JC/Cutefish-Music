@@ -26,6 +26,7 @@ public:
     void setPaused(bool paused) override;
     void seek(double seconds) override;
     void setVolume(double volume) override;
+    void setEqualizer(const Equalizer& equalizer) override;
 
 private:
     void open(double start);

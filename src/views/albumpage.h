@@ -44,15 +44,20 @@ protected:
     void layout() override;
 
 private:
+    void updateLike();
+
     const core::Library& m_library;
+    core::Player& m_player;
     CoverView* m_cover;
     cutefish::ui::Label* m_title;
     cutefish::ui::Label* m_artist;
     cutefish::ui::Label* m_details;
     ActionButton* m_play;
     ActionButton* m_shuffle;
+    LikeButton* m_like;
     TrackTable* m_table;
     LinkArea* m_artistLink;
+    cutefish::base::Subscription m_playerChanged;
 };
 
 } // namespace views

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../i18n.dart';
+
 /// Frames of an ADTS (raw AAC) stream, as YouTube's HLS audio comes in, and
 /// the M4A file that holds them: with an index, so players know the length
 /// and seek exactly, which a bare .aac does not allow.
@@ -41,7 +43,7 @@ class AdtsTrack {
           bytes[at + 4] << 3 |
           bytes[at + 5] >> 5;
       if (length <= header || at + length > bytes.length) {
-        throw const FormatException('El segmento está cortado');
+        throw FormatException(tr('El segmento está cortado'));
       }
       if (_sizes.isEmpty) {
         _profile = (bytes[at + 2] >> 6) + 1;

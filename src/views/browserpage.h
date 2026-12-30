@@ -7,6 +7,7 @@
 #include <vector>
 
 namespace cutefish::ui {
+class HeaderBackdrop;
 class ListView;
 }
 
@@ -57,6 +58,7 @@ private:
     std::vector<Group> m_groups;
     size_t m_selected = 0;
     cutefish::ui::ListView* m_list;
+    cutefish::ui::HeaderBackdrop* m_backdrop;
     TrackTable* m_table;
 };
 

@@ -1,5 +1,7 @@
 #include "core/notifier.h"
 
+#include "i18n.h"
+
 #include "core/player.h"
 #include "version.h"
 
@@ -78,15 +80,15 @@ void Notifier::announce()
 void Notifier::notify(const std::string& title, const std::string& text, const std::string& image)
 {
     dbus::VariantMap hints;
-    hints["desktop-entry"] = std::string("apolo-cutefish");
+    hints["desktop-entry"] = std::string("cutefish-music");
     // Que no se acumulen en el centro de notificaciones.
     hints["transient"] = true;
     if (!image.empty())
         hints["image-path"] = image;
     m_call = m_service.callAsync(
             "Notify", [this](const dbus::Reply& reply) { m_id = reply.value<uint32_t>().value_or(0); },
-            std::string(version::kName), m_id, std::string("apolo-cutefish"), title, escaped(text),
-            std::vector<std::string> {"default", "Abrir"}, hints, kDuration);
+            std::string(version::kName), m_id, std::string("cutefish-music"), title, escaped(text),
+            std::vector<std::string> {"default", i18n::tr("Abrir")}, hints, kDuration);
 }
 
 } // namespace core

@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../dto/stream_dto.dart';
 import '../dto/track_dto.dart';
 import '../dto/video_dto.dart';
+import '../i18n.dart';
 import 'innertube_dao.dart';
 
 /// Direct InnerTube `/player` DAO using VISIONOS client (ported from ytm-rs/src/innertube.rs).
@@ -188,7 +189,7 @@ class StreamDao {
     if (hlsFallback != null) return hlsFallback;
 
     if (progressive != null) return progressive;
-    throw Exception('No se encontró stream de audio para $videoId');
+    throw Exception(tr('No se encontró stream de audio para {}', [videoId]));
   }
 
   /// Low-resolution, video-only MP4 (H.264, up to 360p) of [videoId] for
@@ -260,7 +261,7 @@ class StreamDao {
     if (muxed != null) {
       return VideoSourceDto(url: muxed.urlOrPath, headers: muxed.headers);
     }
-    throw error ?? Exception('No se encontró el video $videoId');
+    throw error ?? Exception(tr('No se encontró el video {}', [videoId]));
   }
 
   /// YouTube's 360p MP4 with sound (itag 18). Only ANDROID_VR still gets it.

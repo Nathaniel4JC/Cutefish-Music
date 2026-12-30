@@ -22,6 +22,7 @@ public:
     void setPaused(bool paused) override;
     void seek(double seconds) override;
     void setVolume(double volume) override { m_engine->setVolume(volume); }
+    void setEqualizer(const Equalizer& equalizer) override { m_engine->setEqualizer(equalizer); }
 
 private:
     enum class State {

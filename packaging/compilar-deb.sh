@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Compila Apolo Cutefish y crea el instalador:
-#   build/apolo-music-cutefish-<versión>.deb
+# Compila Music (cutefish-music) y crea el instalador:
+#   build/cutefish-music-<versión>.deb
 #
 # Uso: packaging/compilar-deb.sh [--sin-pruebas]
 #
 # No necesita sudo. La versión sale de src/version.cpp.
 set -euo pipefail
 
-package=apolo-music-cutefish
-maintainer="Ing. Ricardo Escobedo <RicardoSync@users.noreply.github.com>"
+package=cutefish-music
+maintainer="Nathaniel4JC <nathaniel4jc@users.noreply.github.com>"
 homepage="https://github.com/RicardoSync/apolo-cutefish"
 
 fail() { echo "Error: $*" >&2; exit 1; }
@@ -59,18 +59,25 @@ trap 'rm -rf "$work"' EXIT
 stage=$work/paquete
 doc=$stage/usr/share/doc/$package
 DESTDIR=$stage cmake --install "$build" >/dev/null
-backend=$stage/usr/libexec/apolo-cutefish/apolo-backend
+backend=$stage/usr/libexec/cutefish-music/cutefish-music-backend
 [[ -x $backend ]] || fail "la compilación no incluyó el servicio de YouTube"
 # El servicio en Dart no se toca: strip le quitaría el programa que lleva dentro.
-strip --strip-unneeded --remove-section=.comment --remove-section=.note "$stage/usr/bin/reproductor"
+strip --strip-unneeded --remove-section=.comment --remove-section=.note "$stage/usr/bin/cutefish-music"
 
 mkdir -p "$doc"
 cat > "$doc/copyright" <<END
-Apolo Cutefish
+Music (cutefish-music)
 $homepage
 
+Basado en Apolo Cutefish, de Ing. Ricardo Escobedo, Software Escobedo.
 Copyright: 2026 Ing. Ricardo Escobedo, Software Escobedo
 Licencia: GPL-3.0
+
+Edición de Nathaniel4JC: interfaz en inglés, nombre Music, ecualizador de
+nueve bandas con presets propios, panel flotante más redondeado que se despliega
+al pasar el puntero y desenfoca el fondo, canciones con «me gusta», barra
+superior esmerilada, ecualizador con cristal esmerilado, página Favoritos y
+página Acerca de.
 
 El servicio de YouTube es una adaptación a Dart de ytm-rs (hoy aeri), de
 grapedjuice y sus colaboradores, también GPL-3.0:
@@ -97,8 +104,16 @@ export SOURCE_DATE_EPOCH=$date
 cat > "$doc/changelog" <<END
 $package ($version) stable; urgency=medium
 
-  * Versión $version. Los cambios están en:
-    $homepage/releases
+  * Versión $version. Interfaz en inglés por defecto (CUTEFISH_MUSIC_LANG=es
+    para español), ecualizador de nueve bandas con presets y atajo Ctrl+Mayús+E,
+    barra lateral a todo lo alto, panel de reproducción flotante que se recoge y
+    despliega al pasar el puntero, barra superior esmerilada al desplazar el
+    contenido, desenfoque tras el panel de reproducción y el ecualizador, presets
+    propios guardables desde el ecualizador, canciones con «me gusta» desde el
+    panel, la letra, el álbum y las filas (en un sitio uniforme), página Favoritos
+    en la barra lateral, botones de cabecera del toolkit de Cutefish, página
+    Acerca de actualizada y nota de que Spotify no está previsto por ahora.
+    Los cambios están en: $homepage/releases
 
  -- $maintainer  $(LC_ALL=C date -R -u -d "@$date")
 END
@@ -108,7 +123,7 @@ step "Buscando las dependencias"
 # dpkg-shlibdeps mira qué librerías usan los programas y qué paquetes las traen.
 mkdir -p "$work/debian" "$stage/DEBIAN"
 printf 'Source: %s\n\nPackage: %s\nArchitecture: any\n' "$package" "$package" > "$work/debian/control"
-libraries=$(cd "$work" && dpkg-shlibdeps -O -e"$stage/usr/bin/reproductor" -e"$backend" \
+libraries=$(cd "$work" && dpkg-shlibdeps -O -e"$stage/usr/bin/cutefish-music" -e"$backend" \
     | sed -n 's/^shlibs:Depends=//p')
 [[ $libraries == *cutefish-toolkit* && $libraries == *libmpv* ]] || fail "dependencias incompletas: $libraries"
 
@@ -121,14 +136,22 @@ Maintainer: $maintainer
 Installed-Size: $(du -sk --exclude=DEBIAN "$stage" | cut -f1)
 Depends: $libraries, ca-certificates, hicolor-icon-theme
 Recommends: cutefish-desktop
+Conflicts: apolo-music-cutefish
+Replaces: apolo-music-cutefish
 Section: sound
 Priority: optional
 Homepage: $homepage
-Description: Reproductor de música local y de YouTube para Cutefish
- Apolo Cutefish reúne en una misma biblioteca la música de tu computadora y
- la de YouTube, que puedes escuchar con internet o descargar. Muestra la letra
- al ritmo de la canción, y tiene listas, álbumes, artistas, cola y teclas
- multimedia.
+Description: Local and YouTube music player for Cutefish (Music)
+ Music brings together the music on your computer and YouTube songs in one
+ library, to listen with an internet connection or download for offline use.
+ It displays synced lyrics, includes a nine-band equalizer (62 Hz to 16 kHz) with
+ presets, saved custom presets and a Ctrl+Shift+E shortcut, a more rounded
+ floating playback panel that expands on hover and frosted glass behind it and
+ the equalizer, likes for songs (from the playback panel, lyrics, album header
+ and song rows) collected in a Favourites page, toolkit header buttons, a frosted
+ top bar that blurs content scrolling beneath it, and has playlists, albums,
+ artists, a queue and multimedia keys. English interface by default; set
+ CUTEFISH_MUSIC_LANG=es for Spanish.
 END
 (cd "$stage" && find usr -type f -print0 | sort -z | xargs -0 md5sum) > "$stage/DEBIAN/md5sums"
 chmod 644 "$stage/DEBIAN/"*

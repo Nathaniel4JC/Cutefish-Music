@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/equalizer.h"
 #include "core/library.h"
 
 #include <functional>
@@ -17,6 +18,7 @@ public:
     virtual void setPaused(bool paused) = 0;
     virtual void seek(double seconds) = 0;
     virtual void setVolume(double volume) = 0; // de 0 a 1
+    virtual void setEqualizer(const Equalizer& equalizer) { (void)equalizer; }
 
     std::function<void(double seconds)> onPosition;
     // La duración real, si la del archivo no era exacta.

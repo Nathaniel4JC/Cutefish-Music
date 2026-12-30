@@ -23,6 +23,8 @@ public:
     void setFiltersVisible(bool visible);
     // No llama a onFilter.
     void setFilter(int index);
+    // Alto de las barras fijas sobre la página; 0 si va bajo otra cabecera.
+    void setTopInset(double inset);
     // `empty` se lee cuando no hay ninguna.
     void showTracks(std::vector<core::TrackId> tracks, const std::string& empty, bool keepPosition);
     void showCards(std::vector<CoverGrid::Item> cards, const std::string& empty, bool keepPosition);
@@ -40,6 +42,7 @@ private:
     cutefish::ui::SegmentedControl* m_filters;
     TrackTable* m_table;
     CoverGrid* m_grid;
+    double m_topInset = kWindowHeaderHeight;
 };
 
 // El canal de un artista de YouTube: sus canciones, álbumes, playlists y los

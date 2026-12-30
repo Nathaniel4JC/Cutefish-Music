@@ -22,6 +22,9 @@ class Player
 public:
     Player(Library& library, std::unique_ptr<Engine> engine);
 
+    Library& library() { return m_library; }
+    const Library& library() const { return m_library; }
+
     // Reemplaza la cola y empieza por la canción en `index`.
     void play(std::vector<TrackId> queue, size_t index);
     // Reemplaza la cola y empieza por una al azar, con el modo aleatorio.
@@ -40,8 +43,13 @@ public:
     double position() const { return m_position; }
     double duration() const { return m_duration; }
     double volume() const { return m_volume; }
+    const Equalizer& equalizer() const { return m_equalizer; }
     bool shuffle() const { return m_shuffle; }
     Repeat repeat() const { return m_repeat; }
+
+    void setEqualizerBand(size_t band, double gain);
+    void setEqualizerGains(const std::array<double, Equalizer::kBands>& gains);
+    void resetEqualizer();
 
     void togglePlaying();
     void next();
@@ -55,6 +63,8 @@ public:
 
     // Cambió algo que no es la posición.
     cutefish::base::Signal<> changed;
+    // Cambió la ganancia de alguna banda del ecualizador.
+    cutefish::base::Signal<> equalizerChanged;
     cutefish::base::Signal<> positionChanged;
     // La posición saltó.
     cutefish::base::Signal<> seeked;
@@ -69,7 +79,7 @@ private:
     void shuffleAfterCurrent();
     void step(bool wrap);
 
-    const Library& m_library;
+    Library& m_library;
     std::unique_ptr<Engine> m_engine;
     // La cola como se pidió, y en el orden en que suena.
     std::vector<TrackId> m_source;
@@ -82,6 +92,7 @@ private:
     // Canciones seguidas que no se pudieron abrir.
     size_t m_failures = 0;
     double m_volume = 0.7;
+    Equalizer m_equalizer;
     bool m_shuffle = false;
     Repeat m_repeat = Repeat::Off;
     std::mt19937 m_random {std::random_device {}()};

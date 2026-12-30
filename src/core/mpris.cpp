@@ -27,7 +27,7 @@ static std::string trackPath(const Track* track)
     if (!track)
         return "/org/mpris/MediaPlayer2/TrackList/NoTrack";
     // Una ruta de D-Bus no admite el signo menos.
-    return (track->isOnline() ? "/reproductor/online/" : "/reproductor/track/") + std::to_string(std::abs(track->id));
+    return (track->isOnline() ? "/cutefish_music/online/" : "/cutefish_music/track/") + std::to_string(std::abs(track->id));
 }
 
 Mpris::Mpris(dbus::Connection* connection, Player& player)
@@ -39,7 +39,7 @@ Mpris::Mpris(dbus::Connection* connection, Player& player)
         return;
     exportRoot();
     exportPlayer();
-    const std::string name = "org.mpris.MediaPlayer2.reproductor";
+    const std::string name = "org.mpris.MediaPlayer2.cutefish_music";
     if (!connection->requestName(name))
         connection->requestName(name + ".instance" + std::to_string(getpid()));
     m_changed = player.changed.connect([this] { playerChanged(); });
@@ -60,7 +60,7 @@ void Mpris::exportRoot()
     m_root.addProperty("CanRaise", [] { return true; });
     m_root.addProperty("HasTrackList", [] { return false; });
     m_root.addProperty("Identity", [] { return std::string(version::kName); });
-    m_root.addProperty("DesktopEntry", [] { return std::string("apolo-cutefish"); });
+    m_root.addProperty("DesktopEntry", [] { return std::string("cutefish-music"); });
     m_root.addProperty("SupportedUriSchemes", [] { return std::vector<std::string> {"file"}; });
     m_root.addProperty("SupportedMimeTypes", [] {
         return std::vector<std::string> {"audio/mpeg", "audio/flac", "audio/ogg", "audio/mp4", "audio/x-wav"};

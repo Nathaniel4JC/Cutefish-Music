@@ -1,5 +1,7 @@
 #include "core/library.h"
 
+#include "i18n.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -35,9 +37,27 @@ TrackId Library::addOnline(Track track)
             track.album = before.album;
         if (track.artistId.empty())
             track.artistId = before.artistId;
+        if (before.liked)
+            track.liked = true;
     }
     m_online.insert_or_assign(track.id, std::move(track));
     return place->second;
+}
+
+void Library::setLiked(TrackId id, bool liked)
+{
+    const Track* current = track(id);
+    if (!current || current->liked == liked)
+        return;
+    if (current->isSaved()) {
+        storeLiked(current->id, liked);
+        likedChanged.emit(current->id);
+        return;
+    }
+    if (auto found = m_online.find(id); found != m_online.end()) {
+        found->second.liked = liked;
+        likedChanged.emit(id);
+    }
 }
 
 void Library::setCover(const std::string& url, const std::string& path)
@@ -161,7 +181,7 @@ std::string formatSummary(const Library& library, const std::vector<TrackId>& id
         if (const Track* track = library.track(id))
             duration += track->duration;
     }
-    std::string text = std::to_string(ids.size()) + (ids.size() == 1 ? " canción" : " canciones");
+    std::string text = std::to_string(ids.size()) + (ids.size() == 1 ? i18n::tr(" canción") : i18n::tr(" canciones"));
     const long minutes = std::lround(duration / 60);
     if (minutes >= 60)
         text += ", " + std::to_string(minutes / 60) + " h " + std::to_string(minutes % 60) + " min";
