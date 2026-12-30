@@ -111,9 +111,10 @@ $package ($version) stable; urgency=medium
     contenido, desenfoque tras el panel de reproducción y el ecualizador, presets
     propios guardables desde el ecualizador, canciones con «me gusta» desde el
     panel, la letra, el álbum y las filas (en un sitio uniforme), página Favoritos
-    en la barra lateral, botones de cabecera del toolkit de Cutefish, página
-    Acerca de actualizada, nota de que Spotify no está previsto por ahora y
-    documentación con capturas nuevas. Los cambios están en: $homepage/releases
+    en la barra lateral, panel centrado suavemente en la página de letra, botones
+    de cabecera del toolkit de Cutefish, página Acerca de actualizada, nota de que
+    Spotify no está previsto por ahora y documentación con capturas nuevas. Los
+    cambios están en: $homepage/releases
 
  -- $maintainer  $(LC_ALL=C date -R -u -d "@$date")
 END

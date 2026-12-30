@@ -218,8 +218,8 @@ public:
         , sidebar(addChild<SideBar>(kHeaderHeight))
         , pages(addChild<PageArea>())
         , lyrics(addChild<LyricsPage>(player, backend))
-        , bar(addChild<PlayerBar>(player))
         , divider(addChild<SidebarDivider>(SideBar::kMinimumWidth, SideBar::kMaximumWidth, SideBar::kDefaultWidth))
+        , bar(addChild<PlayerBar>(player))
         , header(addChild<WindowHeader>(kHeaderHeight))
         , headerContent(header->setContent<HeaderContent>())
         , row(headerContent->row)
@@ -287,8 +287,8 @@ public:
     SideBar* sidebar;
     PageArea* pages;
     LyricsPage* lyrics;
-    PlayerBar* bar;
     SidebarDivider* divider;
+    PlayerBar* bar;
     WindowHeader* header;
     HeaderContent* headerContent;
     HeaderRow* row;
@@ -552,6 +552,7 @@ protected:
         const double barX = left + std::round((contentWidth - barWidth) / 2);
         const double barY = height - PlayerBar::kFloatingMargin - PlayerBar::kHeight;
         bar->setAvailableRect({barX, barY, barWidth, PlayerBar::kHeight});
+        bar->setLyricsCentered(width / 2.0, lyrics->isOpen());
         header->setGeometry({0, 0, width, kHeaderHeight});
         shield->setGeometry({0, kHeaderHeight, width, std::max(0.0, height - kHeaderHeight)});
         suggestions->setGeometry({width - 16 - kOnlineSearchWidth, kHeaderHeight - 4, kOnlineSearchWidth, suggestions->height()});
@@ -1027,6 +1028,8 @@ void MainWindow::lyricsToggled()
     m_root->bar->setLyricsOpen(open);
     // Los botones de la ventana quedan sobre el fondo oscuro.
     m_window.setHeaderDarkMode(open ? std::optional(true) : std::nullopt);
+    // El panel se centra en toda la ventana (con transición) en la letra.
+    m_root->requestLayout();
 }
 
 std::vector<TrackTable*> MainWindow::tables() const

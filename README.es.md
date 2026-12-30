@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-GPL--3.0-blue.svg" alt="Licencia: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.0.10-blue.svg" alt="Versión 0.0.10">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.0.11-blue.svg" alt="Versión 0.0.11">
   <a href="README.md"><img src="https://img.shields.io/badge/language-english-blue.svg" alt="English"></a>
 </p>
 
@@ -24,11 +24,11 @@ Reúne en una sola biblioteca los archivos de tu computadora y la música de You
 
 - **Biblioteca local** — añade carpetas o archivos sueltos (o arrástralos a la ventana) y explora por Canciones, Álbumes, Artistas, Géneros o Añadidas hace poco. Las carátulas salen de las etiquetas o de la carpeta del álbum, y tus archivos de audio nunca se modifican.
 - **Integración con YouTube Music** — busca canciones, álbumes, artistas y playlists, elige entre las sugerencias, entra al canal de un artista o escucha solo sus temas. Guarda canciones en la biblioteca y descárgalas para oírlas sin internet, sin cuenta.
-- **Letra sincronizada** — sigue la canción palabra por palabra sobre la carátula desenfocada, con resaltado palabra a palabra cuando hay tiempos. Haz clic en cualquier línea para saltar a ese punto. Cierra la letra con el botón de la cabecera o con `Escape`.
+- **Letra sincronizada** — sigue la canción palabra por palabra sobre la carátula desenfocada, con resaltado palabra a palabra cuando hay tiempos. Haz clic en cualquier línea para saltar a ese punto. En la página de letra el panel flotante de reproducción se desliza al centro de la ventana y vuelve a su sitio al cerrar la letra con el botón de la cabecera o con `Escape`.
 - **Ecualizador de nueve bandas** — nueve bandas de **62 Hz a 16 kHz**, cada una de **−12 a +12 dB**, con presets de fábrica (Plano, Graves, Clásica, Dance, Rock, Agudos, Pop, Jazz, Voz, Electrónica, Acústica…) y tus propios **presets guardados** desde el mismo ecualizador. Ábrelo desde **Controles → Ecualizador** o con **Ctrl+Mayús+E**; los ajustes se recuerdan entre sesiones.
 - **Me gusta y Favoritos** — marca canciones con el corazón desde el panel de reproducción, la página de letra, la cabecera del álbum o lista después de Aleatorio, o en una columna fija junto al nombre en las listas (aparece al pasar el puntero por la fila). Los «me gusta» se guardan en la biblioteca y se reúnen en la página **Favoritos** de la barra lateral, debajo de Añadidas hace poco. También puedes abrir Favoritos con **Ctrl+9**.
 - **Interfaz nativa de Cutefish** — barra lateral translúcida a todo lo alto, panel flotante de reproducción con esquinas redondeadas y cristal esmerilado que se despliega suavemente al pasar el puntero, botones de cabecera basados en `HeaderButton` y `NavigationButtons` del toolkit, temas claro y oscuro, y diálogos, menús y desplegables nativos del toolkit.
-- **Panel flotante de reproducción** — en reposo muestra solo la carátula, los datos de la canción y la línea de tiempo; al pasar el puntero se despliega con anterior/reproducir/siguiente, el botón de me gusta, aleatorio/repetir/silenciar y el volumen. El desenfoque y las esquinas redondeadas son concéntricos con el panel interior.
+- **Panel flotante de reproducción** — en reposo muestra solo la carátula, los datos de la canción y la línea de tiempo; al pasar el puntero se despliega con anterior/reproducir/siguiente, el botón de me gusta, aleatorio/repetir/silenciar y el volumen. El desenfoque y las esquinas redondeadas son concéntricos con el panel interior, y en la página de letra se centra suavemente en la ventana.
 - **Barra superior esmerilada** — lo que se desplaza por debajo de la cabecera se desenfoca y aparece detrás de ella con el `HeaderBackdrop` del toolkit.
 - **Lo esencial de la reproducción** — cola, aleatorio, repetir, teclas multimedia, MPRIS, menús de la barra superior y del dock, avisos por canción (se pueden apagar), arrastrar y soltar, abrir archivos de música desde Archivos, una sola instancia y seguir escuchando sin la ventana.
 - **Listas** — mezcla canciones locales y de YouTube en tus propias listas; elige varias con Ctrl o Mayús y descarga las canciones de YouTube de una lista.
@@ -65,7 +65,7 @@ Reúne en una sola biblioteca los archivos de tu computadora y la música de You
 Para Debian 13 con Cutefish en computadoras de 64 bits (amd64). Descarga el `.deb` de la [última versión](https://github.com/Nathaniel4JC/Cutefish-Music/releases/latest) e instálalo desde la carpeta donde quedó:
 
 ```sh
-sudo apt install ./cutefish-music-0.0.10.deb
+sudo apt install ./cutefish-music-0.0.11.deb
 ```
 
 `apt` instala lo que falte. La aplicación aparece en el lanzador como **Music** con el icono de Cutefish Music. Para desinstalarla:

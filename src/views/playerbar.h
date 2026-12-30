@@ -67,6 +67,8 @@ public:
 
     // Rectángulo completo del panel desplegado, en coordenadas del padre.
     void setAvailableRect(const cutefish::ui::RectF& rect);
+    // En la página de la letra, el panel se centra en toda la ventana.
+    void setLyricsCentered(double centerX, bool centered);
     void toggleMute();
     // Si la letra está a la vista.
     void setLyricsOpen(bool open);
@@ -123,6 +125,9 @@ private:
     cutefish::ui::RectF m_availableRect;
     double m_expansion = 0;
     bool m_wantExpanded = false;
+    double m_lyricsCenterX = 0;
+    double m_lyricsProgress = 0;
+    bool m_wantLyricsCentered = false;
     std::unique_ptr<Revealer> m_revealer;
     core::TrackId m_track = 0;
     double m_volumeBeforeMute = 0.7;

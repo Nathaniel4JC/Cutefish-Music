@@ -296,22 +296,54 @@ void PlayerBar::updateGeometry()
     const Metrics m = metrics();
     const double expanded = std::max(0.0, m_availableRect.width);
     const double width = m.collapsedWidth + (expanded - m.collapsedWidth) * m_expansion;
-    const double x = m_availableRect.x + (expanded - width) / 2;
+    const double contentCenter = m_availableRect.x + m_availableRect.width / 2;
+    const double center = contentCenter + (m_lyricsCenterX - contentCenter) * m_lyricsProgress;
+    const double x = center - width / 2;
     const RectF target {std::round(x), m_availableRect.y, std::round(width), m_availableRect.height};
     if (geometry() != target)
         setGeometry(target);
 }
 
+void PlayerBar::setLyricsCentered(double centerX, bool centered)
+{
+    const double target = centered ? 1.0 : 0.0;
+    const bool animate = m_lyricsProgress != target;
+    m_lyricsCenterX = centerX;
+    m_wantLyricsCentered = centered;
+    if (!animate) {
+        updateGeometry();
+        return;
+    }
+    if (!window()) {
+        m_lyricsProgress = target;
+        updateGeometry();
+        return;
+    }
+    if (!m_revealer)
+        m_revealer = std::make_unique<Revealer>(window(), this);
+    m_revealer->wake();
+}
+
 bool PlayerBar::advance(double factor)
 {
-    const double target = m_wantExpanded ? 1.0 : 0.0;
-    if (m_expansion == target)
-        return false;
-    m_expansion += (target - m_expansion) * factor;
-    if (std::abs(m_expansion - target) < 0.002)
-        m_expansion = target;
-    updateGeometry();
-    return m_expansion != target;
+    const double expandTarget = m_wantExpanded ? 1.0 : 0.0;
+    const double lyricsTarget = m_wantLyricsCentered ? 1.0 : 0.0;
+    bool changed = false;
+    if (m_expansion != expandTarget) {
+        m_expansion += (expandTarget - m_expansion) * factor;
+        if (std::abs(m_expansion - expandTarget) < 0.002)
+            m_expansion = expandTarget;
+        changed = true;
+    }
+    if (m_lyricsProgress != lyricsTarget) {
+        m_lyricsProgress += (lyricsTarget - m_lyricsProgress) * factor;
+        if (std::abs(m_lyricsProgress - lyricsTarget) < 0.002)
+            m_lyricsProgress = lyricsTarget;
+        changed = true;
+    }
+    if (changed)
+        updateGeometry();
+    return m_expansion != expandTarget || m_lyricsProgress != lyricsTarget;
 }
 
 void PlayerBar::hoverChanged()

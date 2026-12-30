@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg" alt="License: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/version-0.0.10-blue.svg" alt="Version 0.0.10">
+  <img src="https://img.shields.io/badge/version-0.0.11-blue.svg" alt="Version 0.0.11">
   <a href="README.es.md"><img src="https://img.shields.io/badge/idioma-espa%C3%B1ol-blue.svg" alt="Español"></a>
 </p>
 
@@ -24,11 +24,11 @@ It brings the files on your computer and YouTube Music together in one library, 
 
 - **Local music library** — add folders or individual files (or drag them onto the window) and browse by Songs, Albums, Artists, Genres or Recently Added. Cover art comes from tags or album folders, and your audio files are never modified.
 - **YouTube Music integration** — search for songs, albums, artists and playlists, pick from suggestions, open an artist's channel, or play only one artist's tracks. Save songs to your library and download them for offline listening, without an account.
-- **Synced lyrics** — follow the song word by word over a blurred cover backdrop, with a word-by-word highlight when timings allow. Click any line to jump to that point. Close the lyrics with the header button or `Escape`.
+- **Synced lyrics** — follow the song word by word over a blurred cover backdrop, with a word-by-word highlight when timings allow. Click any line to jump to that point. On the lyrics page the floating playback panel glides to the centre of the window, then returns to the content when you close the lyrics with the header button or `Escape`.
 - **Nine-band equalizer** — nine bands from **62 Hz to 16 kHz**, each from **−12 to +12 dB**, with built-in presets (Flat, Bass, Classical, Dance, Rock, Treble, Pop, Jazz, Vocal, Electronic, Acoustic…) and your own **saved custom presets** from inside the equalizer. Open it from **Controls → Equalizer** or with **Ctrl+Shift+E**; settings are remembered across restarts.
 - **Likes and Favourites** — heart songs from the playback panel, the lyrics page, the album/playlist header after Shuffle, or in a fixed column beside each song's name in lists (revealed when the row is hovered). Likes are stored in the library and gathered in a **Favourites** page in the sidebar, below Recently Added. You can also open Favourites with **Ctrl+9**.
 - **Cutefish-native interface** — a full-height translucent sidebar, a floating rounded playback panel with frosted glass blur that expands smoothly on hover, header buttons based on the toolkit's `HeaderButton` and `NavigationButtons` components, light and dark themes, and the toolkit's native dialogs, menus and drop-downs.
-- **Floating playback panel** — by default it shows only the cover, song details and timeline; hover to expand previous/play/next, the like button, shuffle/repeat/mute and volume. The frosted backdrop and rounded corners stay concentric with the inner panel.
+- **Floating playback panel** — by default it shows only the cover, song details and timeline; hover to expand previous/play/next, the like button, shuffle/repeat/mute and volume. The frosted backdrop and rounded corners stay concentric with the inner panel, and it centres smoothly on the lyrics page.
 - **Frosted top bar** — content scrolling beneath the header blurs and fades behind it using the toolkit's `HeaderBackdrop`.
 - **Playback essentials** — queue, shuffle, repeat, media keys, MPRIS, top-bar and dock menus, per-song notifications (can be turned off), drag and drop, opening music files from Files, single-instance behaviour, and continuing playback without the window.
 - **Playlists** — mix local and YouTube songs in your own playlists; add several songs at once with Ctrl or Shift, and download the YouTube songs of a playlist.
@@ -65,7 +65,7 @@ It brings the files on your computer and YouTube Music together in one library, 
 For Debian 13 with Cutefish on 64-bit (amd64) computers. Download the `.deb` from the [latest release](https://github.com/Nathaniel4JC/Cutefish-Music/releases/latest) and install it from the folder where it was saved:
 
 ```sh
-sudo apt install ./cutefish-music-0.0.10.deb
+sudo apt install ./cutefish-music-0.0.11.deb
 ```
 
 `apt` installs any missing dependencies. The app appears in the launcher as **Music** with the Cutefish Music icon. To uninstall it:

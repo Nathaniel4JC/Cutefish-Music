@@ -153,8 +153,19 @@ static void pumpFrames(Window& window, int count)
         TestInput::presentFrame(window, g_frameTime += 16'000'000);
 }
 
+// Deja que caduquen los avisos breves antes de una captura o de usar el panel.
+static void waitForToasts(Application& app, Window& window)
+{
+    app.loop().startTimer(std::chrono::milliseconds(4100), false, [&app] { app.loop().quit(); });
+    app.loop().run();
+    pumpFrames(window, 40);
+    settle(app);
+    pumpFrames(window, 5);
+}
+
 int main(int argc, char** argv)
 {
+    i18n::init();
     const std::string directory = argc > 1 ? argv[1] : "capturas";
     std::filesystem::create_directories(directory);
     Application app(argc, argv, Application::Platform::Headless);
@@ -299,7 +310,9 @@ int main(int argc, char** argv)
     click(at("shuffle"));
     click(at("next"));
     check(player.current()->id == 5, "al quitar aleatorio vuelve el orden");
-    player.seek(75);
+    player.play({10}, 0);
+    player.seek(42);
+    hoverBar();
     capture("2-canciones");
     TestInput::movePointer(window, {50, 300});
     pumpFrames(window, 40);
@@ -383,9 +396,11 @@ int main(int argc, char** argv)
     }
 
     // Buscar.
-    main.setSearch("neon orbita");
+    main.setSearch("deep house");
     capture("3-busqueda");
-    check(core::filterTracks(library, library.allTracks(), "neon orbita").size() == 6, "busca sin acentos ni mayúsculas");
+    check(core::filterTracks(library, library.allTracks(), "deep house").size() == 6,
+          "busca sin distinguir mayúsculas");
+    check(core::filterTracks(library, library.allTracks(), "boue").size() == 1, "ni acentos");
     main.setSearch("zzz");
     capture("4-sin-resultados");
     TestInput::typeKey(window, key::Escape);
@@ -396,9 +411,24 @@ int main(int argc, char** argv)
     capture("5-albumes");
     click(find(window.contentView(), "albums")->mapToWindow({100, 100}));
     check(find(window.contentView(), "album")->isVisible(), "un clic abre el álbum");
-    capture("6-album");
     click(at("back"));
     check(find(window.contentView(), "albums")->isVisible(), "volver a los álbumes");
+    {
+        core::Album shown;
+        for (const core::Album& candidate : core::groupAlbums(library, library.allTracks())) {
+            if (candidate.title == "CHILD OF GOD II")
+                shown = candidate;
+        }
+        if (!shown.title.empty()) {
+            main.openAlbum(shown);
+            window.grab();
+            settle(app);
+            settle(app);
+            capture("6-album");
+            click(at("back"));
+            check(find(window.contentView(), "albums")->isVisible(), "volver a los álbumes");
+        }
+    }
     main.open({Section::Artists});
     capture("7-artistas");
     main.open({Section::Genres});
@@ -453,6 +483,7 @@ int main(int argc, char** argv)
     library.removePlaylist(id);
     window.grab();
     check(find(window.contentView(), "songs")->isVisible(), "eliminar la lista abierta vuelve a Canciones");
+    waitForToasts(app, window);
 
     // Un álbum con imagen: sirve cualquiera, como la primera captura.
     main.open({Section::Albums});
@@ -483,9 +514,9 @@ int main(int argc, char** argv)
     }
     main.open({Section::Songs});
 
-    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "0.0.10" &&
+    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "0.0.11" &&
               std::string(version::kAuthor) == "Nathaniel4JC",
-          "nombre Music, versión 0.0.10 y autor Nathaniel4JC");
+          "nombre Music, versión 0.0.11 y autor Nathaniel4JC");
     main.showAbout();
     settle(app);
     Window* aboutWindow = nullptr;
@@ -819,6 +850,8 @@ int main(int argc, char** argv)
     {
         View* page = find(window.contentView(), "lyrics");
         View* message = find(page, "lyrics-message");
+        View* bar = find(window.contentView(), "player-bar");
+        const double songsBarCenter = bar->mapToWindow({bar->geometry().width / 2, 0}).x;
         player.play({3, 4}, 0);
         click(at("cover"));
         check(page->isVisible() && backend.lyrics.size() == 1, "la carátula del panel abre la letra y la pide");
@@ -845,6 +878,8 @@ int main(int argc, char** argv)
         settle(app);
         pumpFrames(window, 60);
         capture("33-letra");
+        check(std::abs(bar->mapToWindow({bar->geometry().width / 2, 0}).x - window.size().width / 2.0) < 1.5,
+              "el panel queda centrado en la ventana en la letra");
         auto* lyricsLike = dynamic_cast<views::LikeButton*>(find(page, "lyrics-like"));
         check(lyricsLike != nullptr && lyricsLike->track() == player.current()->id,
               "la letra tiene corazón para la canción");
@@ -897,7 +932,10 @@ int main(int argc, char** argv)
         player.setVolume(0.6);
         check(backend.lyrics.size() == 2, "si falla no insiste sola");
         click(at("close-lyrics"));
+        pumpFrames(window, 50);
         check(!page->isVisible() && find(window.contentView(), "search")->parent()->isVisible(), "el botón la cierra");
+        check(std::abs(bar->mapToWindow({bar->geometry().width / 2, 0}).x - songsBarCenter) < 1.5,
+              "al cerrar la letra el panel vuelve a su sitio");
         TestInput::typeKey(window, key::letter('l'), ControlModifier);
         check(page->isVisible() && backend.lyrics.size() == 3, "si falló, al abrirla se pide otra vez");
         backend.lyrics[2].second(*cutefish::base::json::Value::parse(
