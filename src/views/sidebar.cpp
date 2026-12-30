@@ -2,6 +2,8 @@
 
 #include "i18n.h"
 
+#include "views/suggestionlist.h"
+
 #include "ui/cell_layout.h"
 #include "ui/color_provider.h"
 #include "ui/painter.h"
@@ -17,6 +19,21 @@ static constexpr double kRowHeight = 32;
 static constexpr double kRowSpacing = 2;
 static constexpr double kTitleHeight = 30;
 static constexpr double kInset = 8;
+
+// El buscador de la barra lateral: la píldora del toolkit a 28 de alto, con
+// los glifos a 8 de los extremos y a 4 del texto, como en Configuración.
+class SidebarSearchField : public SuggestingField
+{
+public:
+    SidebarSearchField()
+        : SuggestingField(i18n::tr("Buscar"))
+    {
+        setIconMetrics(8, 4, 4);
+        setFill(textAlpha(0.08));
+    }
+
+    SizeF sizeHint() const override { return {SearchField::sizeHint().width, SideBar::kSearchHeight}; }
+};
 
 class SideBarRow : public Clickable
 {
@@ -172,10 +189,12 @@ private:
 
 SideBar::SideBar(double headerHeight)
     : m_headerHeight(headerHeight)
+    , m_search(addChild<SidebarSearchField>())
     , m_scroll(addChild<ScrollView>())
     , m_content(m_scroll->setContent<Content>(this))
 {
     setName("sidebar");
+    m_search->setName("search");
 }
 
 void SideBar::setPlaylists(const std::vector<core::Playlist>& playlists)
@@ -190,7 +209,10 @@ void SideBar::setCurrent(const Destination& destination)
 
 void SideBar::layout()
 {
-    m_scroll->setGeometry({0, m_headerHeight, geometry().width, std::max(0.0, geometry().height - m_headerHeight)});
+    const double searchTop = m_headerHeight + kSearchTopMargin;
+    m_search->setGeometry({kSearchInset, searchTop, std::max(0.0, geometry().width - 2 * kSearchInset), kSearchHeight});
+    const double listTop = searchTop + kSearchHeight + kSearchSpacing;
+    m_scroll->setGeometry({0, listTop, geometry().width, std::max(0.0, geometry().height - listTop)});
 }
 
 void SideBar::paint(Painter& painter)

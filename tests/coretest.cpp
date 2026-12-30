@@ -358,13 +358,14 @@ public:
     void stop() override { path.clear(); }
     void setPaused(bool value) override { paused = value; }
     void seek(double seconds) override { start = seconds; }
-    void setVolume(double) override {}
+    void setVolume(double value) override { volume = value; }
     void setEqualizer(const core::Equalizer& value) override { equalizer = value; }
 
     std::string path;
     double start = 0;
     bool paused = true;
     int loads = 0;
+    double volume = -1;
     core::Equalizer equalizer;
 };
 
@@ -871,6 +872,36 @@ static void testEqualizer()
     applied.setGain(2, 5);
     streaming.setEqualizer(applied);
     check(innerPtr->equalizer.filter() == applied.filter(), "StreamingEngine reenvía el ecualizador");
+
+    // Fundido cruzado: baja al acercarse al final y sube al empezar.
+    {
+        cutefish::base::file::TemporaryDirectory temporary(fs::temp_directory_path().string(), "cutefish-music-");
+        const fs::path base = temporary.path();
+        writeSong(base / "xfade.wav", {.title = "Fundido", .artist = "Prueba", .album = "Prueba"}, 10.0);
+        EventLoop loop;
+        std::optional<core::LocalLibrary> library(
+                std::in_place, (base / "biblioteca.db").string(), (base / "caratulas").string());
+        library->import({base.string()});
+        waitFor(loop, [&] { return !library->isImporting(); });
+        check(library->tracks().size() == 1, "prepara la canción para el fundido");
+        if (!library->tracks().empty()) {
+            auto engine = std::make_unique<FakeEngine>();
+            FakeEngine* fake = engine.get();
+            core::Player player(*library, std::move(engine));
+            player.play({library->tracks()[0].id}, 0);
+            check(player.crossfadeSeconds() == 0, "el fundido cruzado empieza desactivado");
+            player.setCrossfadeSeconds(2);
+            check(player.crossfadeSeconds() == 2, "acepta de 0 a 5 segundos");
+            fake->onPosition(1.0);
+            check(std::abs(fake->volume - player.volume() * 0.5) < 0.001, "sube el volumen durante el fundido de entrada");
+            fake->onPosition(5.0);
+            check(std::abs(fake->volume - player.volume()) < 0.001, "en el centro suena a volumen normal");
+            fake->onPosition(9.0);
+            check(std::abs(fake->volume - player.volume() * 0.5) < 0.001, "y lo baja al final");
+            player.setCrossfadeSeconds(0);
+            check(std::abs(fake->volume - player.volume()) < 0.001, "desactivarlo recupera el volumen entero");
+        }
+    }
 
     // mpv acepta el filtro y sigue sonando, también con un WAV de 8 kHz.
     cutefish::base::file::TemporaryDirectory temporary(fs::temp_directory_path().string(), "cutefish-music-");

@@ -86,7 +86,7 @@ void NowPlayingLabel::layout()
 
 NowPlayingPanel::NowPlayingPanel(core::Player& player)
     : m_player(player)
-    , m_cover(addChild<CoverView>(8))
+    , m_cover(addChild<CoverView>(10))
     , m_title(addLabel(this, 14, 600))
     , m_artist(addLabel(this, 12))
     , m_elapsed(addLabel(this, 11))
@@ -95,15 +95,14 @@ NowPlayingPanel::NowPlayingPanel(core::Player& player)
     , m_previous(addChild<IconButton>("previous", 36, 22))
     , m_play(addChild<IconButton>("play", 44, 28))
     , m_next(addChild<IconButton>("next", 36, 22))
-    , m_lyrics(addChild<ActionButton>("song", i18n::tr("Ver la letra"), false))
-    , m_open(addChild<ActionButton>("up", i18n::tr("Abrir Music"), false))
 {
+    m_cover->setName("panel-cover");
+    m_title->setName("panel-title");
+    m_artist->setName("panel-artist");
     m_seek->setName("panel-seek");
     m_previous->setName("panel-previous");
     m_play->setName("panel-play");
     m_next->setName("panel-next");
-    m_lyrics->setName("panel-lyrics");
-    m_open->setName("panel-open");
     m_remaining->setTextAlignment(Label::TextAlignment::Right);
     for (Label* label : {m_artist, m_elapsed, m_remaining})
         label->setColor(textAlpha(0.65));
@@ -113,8 +112,6 @@ NowPlayingPanel::NowPlayingPanel(core::Player& player)
     m_previous->onClicked = [this] { m_player.previous(); };
     m_play->onClicked = [this] { m_player.togglePlaying(); };
     m_next->onClicked = [this] { m_player.next(); };
-    m_lyrics->onClicked = [this] { onLyrics(); };
-    m_open->onClicked = [this] { onOpenApplication(); };
     m_seek->onSeek = [this](double seconds) { m_player.seek(seconds); };
     m_seek->onDragged = [this] { refreshTime(); };
 
@@ -126,7 +123,7 @@ NowPlayingPanel::NowPlayingPanel(core::Player& player)
 void NowPlayingPanel::refresh()
 {
     const core::Track* track = m_player.current();
-    for (Clickable* button : std::initializer_list<Clickable*> {m_previous, m_play, m_next, m_lyrics})
+    for (Clickable* button : std::initializer_list<Clickable*> {m_previous, m_play, m_next})
         button->setEnabled(track != nullptr);
     m_play->setGlyph(m_player.isPlaying() ? "pause" : "play");
     m_cover->setAlbum(track ? track->groupArtist() : "", track ? track->album : "", track ? track->cover : "");
@@ -151,24 +148,27 @@ void NowPlayingPanel::refreshTime()
 
 void NowPlayingPanel::layout()
 {
-    static constexpr double kPadding = 16;
-    static constexpr double kTime = 44;
+    static constexpr double kPadding = 18;
+    static constexpr double kCover = 112;
+    static constexpr double kCoverGap = 18;
+    static constexpr double kTime = 38;
+    static constexpr double kRemaining = 42;
     const double width = geometry().width;
     const double right = width - kPadding;
-    m_cover->setGeometry({kPadding, kPadding, 64, 64});
-    const double text = kPadding + 64 + 12;
-    placeLabel(m_title, text, 26, right - text, 20);
-    placeLabel(m_artist, text, 48, right - text, 18);
-    placeLabel(m_elapsed, kPadding, 92, kTime, 16);
-    placeLabel(m_remaining, right - kTime, 92, kTime, 16);
-    m_seek->setGeometry({kPadding + kTime, 92, right - kPadding - 2 * kTime, 16});
-    const double middle = std::round(width / 2);
-    m_previous->setGeometry({middle - 22 - 12 - 36, 120, 36, 36});
-    m_play->setGeometry({middle - 22, 116, 44, 44});
-    m_next->setGeometry({middle + 22 + 12, 120, 36, 36});
-    const double button = (right - kPadding - 8) / 2;
-    m_lyrics->setGeometry({kPadding, 172, button, 32});
-    m_open->setGeometry({kPadding + button + 8, 172, button, 32});
+    m_cover->setGeometry({kPadding, kPadding, kCover, kCover});
+    const double text = kPadding + kCover + kCoverGap;
+    const double textWidth = std::max(0.0, right - text);
+    placeLabel(m_title, text, 14, textWidth, 24);
+    placeLabel(m_artist, text, 40, textWidth, 20);
+    placeLabel(m_elapsed, text, 72, kTime, 16);
+    placeLabel(m_remaining, right - kRemaining, 72, kRemaining, 16);
+    const double timeGap = 8;
+    m_seek->setGeometry({text + kTime + timeGap, 72,
+                         std::max(0.0, textWidth - kTime - kRemaining - 2 * timeGap - 4), 16});
+    const double middle = std::round(text + textWidth / 2);
+    m_previous->setGeometry({middle - 22 - 12 - 36, 96, 36, 36});
+    m_play->setGeometry({middle - 22, 92, 44, 44});
+    m_next->setGeometry({middle + 22 + 12, 96, 36, 36});
 }
 
 void NowPlayingPanel::paint(Painter& painter)
@@ -258,25 +258,21 @@ void NowPlayingItem::togglePanel()
     PopupGlass::prepare(*m_panel);
     m_panel->resize(NowPlayingPanel::kSize);
     m_panel->setBackgroundBlur({0, 0, NowPlayingPanel::kSize.width, NowPlayingPanel::kSize.height}, NowPlayingPanel::kRadius);
-    auto panel = std::make_unique<NowPlayingPanel>(m_player);
-    panel->onLyrics = [this] {
-        onLyrics();
-        closePanel();
-    };
-    panel->onOpenApplication = [this] {
-        onOpenApplication();
-        closePanel();
-    };
-    m_panel->setContentView(std::move(panel));
+    m_panel->setContentView(std::make_unique<NowPlayingPanel>(m_player));
     m_panel->onCloseRequested = [this] { closePanel(); };
     m_panel->addShortcut(NoModifier, key::Escape, [this] { closePanel(); });
     m_panel->addShortcut(NoModifier, key::Space, [this] { m_player.togglePlaying(); });
+    m_item->setHighlighted(true);
     m_panel->show();
 }
 
 void NowPlayingItem::closePanel()
 {
-    later([this] { m_panel.reset(); });
+    later([this] {
+        m_panel.reset();
+        if (m_item)
+            m_item->setHighlighted(false);
+    });
 }
 
 } // namespace views

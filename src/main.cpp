@@ -14,6 +14,7 @@
 #include "views/mainwindow.h"
 #include "views/nowplaying.h"
 #include "i18n.h"
+#include "version.h"
 
 #include "base/event_loop.h"
 #include "base/paths.h"
@@ -30,6 +31,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -80,6 +82,7 @@ public:
         m_customPresets = core::Equalizer::decodeCustomPresets(m_settings.stringListValue("equalizer/presets"));
         m_player.setShuffle(m_settings.boolValue("player/shuffle"));
         m_player.setRepeat(core::Repeat(std::clamp<int64_t>(m_settings.intValue("player/repeat"), 0, 2)));
+        m_player.setCrossfadeSeconds(int(std::clamp<int64_t>(m_settings.intValue("player/crossfade", 0), 0, 5)));
         m_notifier.setEnabled(m_settings.boolValue("player/notifications", true));
 
         instance.onOpen = [this](const std::vector<std::string>& files, const std::string& token) {
@@ -94,10 +97,6 @@ public:
         if (ui::StatusItem::isSupported()) {
             m_item = std::make_unique<views::NowPlayingItem>(m_player);
             m_item->onOpenApplication = [this] { showWindow(); };
-            m_item->onLyrics = [this] {
-                showWindow();
-                m_window->showLyrics();
-            };
         }
         // Se guarda al rato de cambiar, por si la aplicación no llega a
         // cerrarse bien; la espera junta los pasos de arrastrar el volumen.
@@ -130,6 +129,7 @@ public:
         m_settings.setValue("equalizer/presets", core::Equalizer::encodeCustomPresets(m_customPresets));
         m_settings.setValue("player/shuffle", m_player.shuffle());
         m_settings.setValue("player/repeat", int(m_player.repeat()));
+        m_settings.setValue("player/crossfade", m_player.crossfadeSeconds());
         m_settings.setValue("player/notifications", m_notifier.isEnabled());
         m_settings.sync();
     }
@@ -207,6 +207,12 @@ private:
 
 int main(int argc, char** argv)
 {
+    for (int i = 1; i < argc; ++i) {
+        if (std::string_view(argv[i]) == "--version") {
+            std::printf("%s %s\n", version::kName, version::kVersion);
+            return 0;
+        }
+    }
     i18n::init();
     migrateLegacyData();
     ui::Application app(argc, argv);

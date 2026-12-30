@@ -14,16 +14,19 @@ Player::Player(Library& library, std::unique_ptr<Engine> engine)
     : m_library(library)
     , m_engine(std::move(engine))
 {
+    m_appliedVolume = m_volume;
     m_engine->setVolume(m_volume);
     m_engine->onPosition = [this](double seconds) {
         m_position = seconds;
         m_failures = 0;
+        updateFade();
         positionChanged.emit();
     };
     m_engine->onDuration = [this](double seconds) {
         if (seconds <= 0 || seconds == m_duration)
             return;
         m_duration = seconds;
+        updateFade();
         positionChanged.emit();
     };
     m_engine->onFailed = [this] { engineFailed(); };
@@ -107,6 +110,7 @@ void Player::start()
     m_playing = true;
     m_engine->load(*track);
     m_engine->setPaused(false);
+    updateFade();
     changed.emit();
 }
 
@@ -180,6 +184,7 @@ void Player::libraryChanged()
         m_index = 0;
         m_position = m_duration = 0;
         m_playing = false;
+        updateFade();
     } else {
         m_index -= size_t(std::count_if(m_queue.begin(), m_queue.begin() + long(m_index), gone));
         std::erase_if(m_queue, gone);
@@ -207,6 +212,7 @@ void Player::seek(double seconds)
         return;
     m_position = std::clamp(seconds, 0.0, m_duration);
     m_engine->seek(m_position);
+    updateFade();
     positionChanged.emit();
     seeked.emit();
 }
@@ -217,8 +223,42 @@ void Player::setVolume(double volume)
     if (volume == m_volume)
         return;
     m_volume = volume;
-    m_engine->setVolume(volume);
+    syncVolume();
     changed.emit();
+}
+
+void Player::setCrossfadeSeconds(int seconds)
+{
+    seconds = std::clamp(seconds, 0, 5);
+    if (seconds == m_crossfadeSeconds)
+        return;
+    m_crossfadeSeconds = seconds;
+    updateFade();
+    changed.emit();
+}
+
+void Player::updateFade()
+{
+    double gain = 1.0;
+    if (m_crossfadeSeconds > 0 && m_duration > 0) {
+        const double fade = double(m_crossfadeSeconds);
+        const double remaining = m_duration - m_position;
+        if (remaining < fade)
+            gain = std::min(gain, std::clamp(remaining / fade, 0.0, 1.0));
+        if (m_position < fade)
+            gain = std::min(gain, std::clamp(m_position / fade, 0.0, 1.0));
+    }
+    m_fadeGain = gain;
+    syncVolume();
+}
+
+void Player::syncVolume()
+{
+    const double value = m_volume * m_fadeGain;
+    if (value == m_appliedVolume)
+        return;
+    m_appliedVolume = value;
+    m_engine->setVolume(value);
 }
 
 void Player::setEqualizerBand(size_t band, double gain)

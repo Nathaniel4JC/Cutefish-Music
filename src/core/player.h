@@ -46,6 +46,7 @@ public:
     const Equalizer& equalizer() const { return m_equalizer; }
     bool shuffle() const { return m_shuffle; }
     Repeat repeat() const { return m_repeat; }
+    int crossfadeSeconds() const { return m_crossfadeSeconds; }
 
     void setEqualizerBand(size_t band, double gain);
     void setEqualizerGains(const std::array<double, Equalizer::kBands>& gains);
@@ -59,6 +60,7 @@ public:
     void setVolume(double volume);
     void setShuffle(bool shuffle);
     void setRepeat(Repeat repeat);
+    void setCrossfadeSeconds(int seconds);
     void cycleRepeat();
 
     // Cambió algo que no es la posición.
@@ -78,6 +80,8 @@ private:
     void libraryChanged();
     void shuffleAfterCurrent();
     void step(bool wrap);
+    void updateFade();
+    void syncVolume();
 
     Library& m_library;
     std::unique_ptr<Engine> m_engine;
@@ -92,6 +96,9 @@ private:
     // Canciones seguidas que no se pudieron abrir.
     size_t m_failures = 0;
     double m_volume = 0.7;
+    int m_crossfadeSeconds = 0;
+    double m_fadeGain = 1.0;
+    double m_appliedVolume = -1.0;
     Equalizer m_equalizer;
     bool m_shuffle = false;
     Repeat m_repeat = Repeat::Off;

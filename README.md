@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg" alt="License: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/version-0.0.11-blue.svg" alt="Version 0.0.11">
+  <img src="https://img.shields.io/badge/version-0.0.12-blue.svg" alt="Version 0.0.12">
   <a href="README.es.md"><img src="https://img.shields.io/badge/idioma-espa%C3%B1ol-blue.svg" alt="Español"></a>
 </p>
 
@@ -26,11 +26,13 @@ It brings the files on your computer and YouTube Music together in one library, 
 - **YouTube Music integration** — search for songs, albums, artists and playlists, pick from suggestions, open an artist's channel, or play only one artist's tracks. Save songs to your library and download them for offline listening, without an account.
 - **Synced lyrics** — follow the song word by word over a blurred cover backdrop, with a word-by-word highlight when timings allow. Click any line to jump to that point. On the lyrics page the floating playback panel glides to the centre of the window, then returns to the content when you close the lyrics with the header button or `Escape`.
 - **Nine-band equalizer** — nine bands from **62 Hz to 16 kHz**, each from **−12 to +12 dB**, with built-in presets (Flat, Bass, Classical, Dance, Rock, Treble, Pop, Jazz, Vocal, Electronic, Acoustic…) and your own **saved custom presets** from inside the equalizer. Open it from **Controls → Equalizer** or with **Ctrl+Shift+E**; settings are remembered across restarts.
+- **Crossfade** — choose **Controls → Crossfade** and pick Off or 1–5 seconds from its submenu to fade out the end of each song and fade in the next one. The chosen duration is remembered across restarts.
 - **Likes and Favourites** — heart songs from the playback panel, the lyrics page, the album/playlist header after Shuffle, or in a fixed column beside each song's name in lists (revealed when the row is hovered). Likes are stored in the library and gathered in a **Favourites** page in the sidebar, below Recently Added. You can also open Favourites with **Ctrl+9**.
-- **Cutefish-native interface** — a full-height translucent sidebar, a floating rounded playback panel with frosted glass blur that expands smoothly on hover, header buttons based on the toolkit's `HeaderButton` and `NavigationButtons` components, light and dark themes, and the toolkit's native dialogs, menus and drop-downs.
+- **Cutefish-native interface** — a full-height translucent sidebar with a search bar styled like Cutefish Settings, a floating rounded playback panel with frosted glass blur that expands smoothly on hover, header buttons based on the toolkit's `HeaderButton` and `NavigationButtons` components, light and dark themes, and the toolkit's native dialogs, menus and drop-downs.
 - **Floating playback panel** — by default it shows only the cover, song details and timeline; hover to expand previous/play/next, the like button, shuffle/repeat/mute and volume. The frosted backdrop and rounded corners stay concentric with the inner panel, and it centres smoothly on the lyrics page.
 - **Frosted top bar** — content scrolling beneath the header blurs and fades behind it using the toolkit's `HeaderBackdrop`.
 - **Playback essentials** — queue, shuffle, repeat, media keys, MPRIS, top-bar and dock menus, per-song notifications (can be turned off), drag and drop, opening music files from Files, single-instance behaviour, and continuing playback without the window.
+- **Top-bar mini player** — the song title in the top bar opens a compact glass panel with the album art on the left and the song details, timeline and previous/play/next controls on the right. Left-click opens the mini player; right-click opens its context menu (play/pause, previous/next, open Music and quit).
 - **Playlists** — mix local and YouTube songs in your own playlists; add several songs at once with Ctrl or Shift, and download the YouTube songs of a playlist.
 - **English and Spanish** — English is the default; the original Spanish interface is available with `CUTEFISH_MUSIC_LANG=es`.
 
@@ -65,7 +67,7 @@ It brings the files on your computer and YouTube Music together in one library, 
 For Debian 13 with Cutefish on 64-bit (amd64) computers. Download the `.deb` from the [latest release](https://github.com/Nathaniel4JC/Cutefish-Music/releases/latest) and install it from the folder where it was saved:
 
 ```sh
-sudo apt install ./cutefish-music-0.0.11.deb
+sudo apt install ./cutefish-music-0.0.12.deb
 ```
 
 `apt` installs any missing dependencies. The app appears in the launcher as **Music** with the Cutefish Music icon. To uninstall it:
@@ -126,7 +128,9 @@ It appears in the launcher as **Music**. To update, run `git pull` and repeat th
 | Search albums, artists or playlists | The filters below the YouTube search box |
 | Listen to only one artist | Double-click a song in search results: when it ends, only that artist's tracks follow. On any other song, right-click → **Play Only This Artist** |
 | Open an artist's channel | Click their name in the playback panel or album header, or right-click a song → **Go to artist** |
-| Control it from the top bar | Click the song title next to the clock; right-click for a short menu. Also available in the dock menu |
+| Control it from the top bar | Click the song title next to the clock for the mini player; right-click for a short menu. Also available in the dock menu |
+| Crossfade songs | **Controls → Crossfade**, then choose Off or 1–5 seconds |
+| Search the library or YouTube | The search bar at the top of the sidebar, or Ctrl+F |
 | Keep listening without the window | Close the window while music is playing; bring it back from the top bar. To quit: Ctrl+Q, or **Quit** in the top-bar right-click menu |
 | Open a music file | Double-click it in Files: it is added to the library and starts playing |
 | Turn off per-song notifications | **Controls → Notify on Song Change** |
@@ -167,6 +171,7 @@ Lyrics come from [Unison](https://unison.betterlyrics.org), [LRCLIB](https://lrc
 - `src/i18n.h`, `src/i18n.cpp`, `backend/lib/i18n.dart`: English/Spanish translations (`CUTEFISH_MUSIC_LANG`).
 - `backend`: the YouTube service, in Dart, running in a separate process; its protocol is in [backend/README.md](backend/README.md).
 - `src/version.cpp`: name, version and credits (version `0.0.x`, bumped on every change).
+- `cutefish-music --version`: prints the name and version and exits without opening the window.
 - `packaging/compilar-deb.sh`: builds, tests and packages the `.deb`.
 - `docs/screenshots`: UI captures in English and Spanish, generated from the test suite.
 

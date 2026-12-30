@@ -12,6 +12,8 @@ class ScrollView;
 
 namespace views {
 
+class SuggestingField;
+
 enum class Section {
     Songs,
     Albums,
@@ -43,10 +45,16 @@ public:
     static constexpr double kDefaultWidth = 200;
     static constexpr double kMinimumWidth = 160;
     static constexpr double kMaximumWidth = 320;
+    // El buscador de la barra lateral sigue las medidas de Configuración.
+    static constexpr double kSearchInset = 12;
+    static constexpr double kSearchTopMargin = 8;
+    static constexpr double kSearchHeight = 28;
+    static constexpr double kSearchSpacing = 4;
 
     // `headerHeight` queda libre arriba para los botones de la ventana.
     explicit SideBar(double headerHeight);
 
+    SuggestingField* search() const { return m_search; }
     void setPlaylists(const std::vector<core::Playlist>& playlists);
     void setCurrent(const Destination& destination);
 
@@ -62,6 +70,7 @@ private:
     class Content;
 
     double m_headerHeight;
+    SuggestingField* m_search;
     cutefish::ui::ScrollView* m_scroll;
     Content* m_content;
 };

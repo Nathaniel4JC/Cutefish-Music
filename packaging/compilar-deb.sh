@@ -106,13 +106,16 @@ $package ($version) stable; urgency=medium
 
   * Versión $version. Interfaz en inglés por defecto (CUTEFISH_MUSIC_LANG=es
     para español), ecualizador de nueve bandas con presets y atajo Ctrl+Mayús+E,
-    barra lateral a todo lo alto, panel de reproducción flotante que se recoge y
-    despliega al pasar el puntero, barra superior esmerilada al desplazar el
-    contenido, desenfoque tras el panel de reproducción y el ecualizador, presets
-    propios guardables desde el ecualizador, canciones con «me gusta» desde el
-    panel, la letra, el álbum y las filas (en un sitio uniforme), página Favoritos
-    en la barra lateral, panel centrado suavemente en la página de letra, botones
-    de cabecera del toolkit de Cutefish, página Acerca de actualizada, nota de que
+    fundido cruzado en Controles (desactivado o 1–5 segundos), buscador en la
+    barra lateral al estilo de Configuración, mini reproductor de la barra
+    superior con carátula y controles rediseñado, opción --version, barra lateral
+    a todo lo alto, panel de reproducción flotante que se recoge y despliega al
+    pasar el puntero, barra superior esmerilada al desplazar el contenido,
+    desenfoque tras el panel de reproducción y el ecualizador, presets propios
+    guardables desde el ecualizador, canciones con «me gusta» desde el panel, la
+    letra, el álbum y las filas (en un sitio uniforme), página Favoritos en la
+    barra lateral, panel centrado suavemente en la página de letra, botones de
+    cabecera del toolkit de Cutefish, página Acerca de actualizada, nota de que
     Spotify no está previsto por ahora y documentación con capturas nuevas. Los
     cambios están en: $homepage/releases
 
@@ -146,13 +149,15 @@ Description: Native music player for Cutefish with YouTube Music integration
  Music brings together the music on your computer and YouTube songs in one
  library, to listen with an internet connection or download for offline use.
  It displays synced lyrics, includes a nine-band equalizer (62 Hz to 16 kHz) with
- presets, saved custom presets and a Ctrl+Shift+E shortcut, a more rounded
- floating playback panel that expands on hover and frosted glass behind it and
- the equalizer, likes for songs (from the playback panel, lyrics, album header
- and song rows) collected in a Favourites page, toolkit header buttons, a frosted
- top bar that blurs content scrolling beneath it, and has playlists, albums,
- artists, a queue and multimedia keys. English interface by default; set
- CUTEFISH_MUSIC_LANG=es for Spanish.
+ presets, saved custom presets and a Ctrl+Shift+E shortcut, a crossfade option
+ (off or 1-5 seconds) under Controls, a sidebar search styled like Settings, a
+ compact top-bar mini player with album art and controls, a more rounded floating
+ playback panel that expands on hover and frosted glass behind it and the
+ equalizer, likes for songs (from the playback panel, lyrics, album header and
+ song rows) collected in a Favourites page, toolkit header buttons, a frosted top
+ bar that blurs content scrolling beneath it, a --version option, and has
+ playlists, albums, artists, a queue and multimedia keys. English interface by
+ default; set CUTEFISH_MUSIC_LANG=es for Spanish.
 END
 (cd "$stage" && find usr -type f -print0 | sort -z | xargs -0 md5sum) > "$stage/DEBIAN/md5sums"
 chmod 644 "$stage/DEBIAN/"*

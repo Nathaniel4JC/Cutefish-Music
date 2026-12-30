@@ -64,7 +64,6 @@ public:
         , title(addLabel(this, 16, 600))
         , summary(addLabel(this, 12))
         , add(addChild<HeaderButton>("add", 30))
-        , search(addChild<SuggestingField>(i18n::tr("Buscar")))
     {
         add->setName("add");
         add->setToolTip(i18n::tr("Añadir música"));
@@ -73,8 +72,6 @@ public:
         forward->setVisible(false);
         navigation->setVisible(false);
         summary->setColor(textAlpha(0.55));
-        search->setName("search");
-        search->setFill(textAlpha(0.06));
     }
 
     double sidebarWidth = 0;
@@ -84,8 +81,6 @@ public:
     Label* title;
     Label* summary;
     HeaderButton* add;
-    SuggestingField* search;
-    double searchWidth = 200;
 
 protected:
     void layout() override
@@ -99,11 +94,6 @@ protected:
             x = sidebarWidth + 10 + plate.width + 12;
         }
         double right = geometry().width - 16;
-        if (search->isVisible()) {
-            const double own = std::ceil(search->sizeHint().height);
-            search->setGeometry({right - searchWidth, rounding::centeredStart(height, own), searchWidth, own});
-            right -= searchWidth + 8;
-        }
         add->setGeometry({right - 30, rounding::centeredStart(height, 30), 30, 30});
         right -= 42;
         const double titleWidth = std::min(std::ceil(title->sizeHint().width), std::max(0.0, right - x));
@@ -408,14 +398,13 @@ public:
     {
         const Results& found = results[size_t(filter)];
         row->navigation->setVisible(false);
-        row->search->setVisible(true);
         row->title->setText(titleText());
         row->summary->setText(found.searching        ? i18n::tr("Buscando…")
                               : found.tracks.empty() ? std::string()
                                                      : core::formatSummary(m_owner->m_library, found.tracks));
         const std::string text = found.searching        ? i18n::tr("Buscando…")
                                  : !found.error.empty() ? found.error
-                                 : onlineQuery.empty()  ? i18n::tr("Escribe arriba una canción o un artista")
+                                 : onlineQuery.empty()  ? i18n::tr("Escribe en el buscador una canción o un artista")
                                                         : i18n::tr("Sin resultados para «") + onlineQuery + i18n::tr("»");
         onlinePage->setFiltersVisible(!onlineQuery.empty());
         onlinePage->setFilter(filter);
@@ -435,7 +424,6 @@ public:
         const std::string cover = m_owner->m_covers.find(card.coverUrl);
         const std::string waiting = place.loading ? i18n::tr("Cargando…") : place.error;
         row->navigation->setVisible(true);
-        row->search->setVisible(false);
         row->summary->setText({});
         if (card.kind == core::Card::Kind::Artist) {
             row->title->setText(i18n::tr("Artista"));
@@ -479,16 +467,14 @@ public:
             return;
         }
         const core::Library& library = m_owner->m_library;
-        const std::string& query = row->search->text();
+        const std::string& query = sidebar->search()->text();
         const std::vector<core::TrackId> tracks = core::filterTracks(library, source(), query);
         row->navigation->setVisible(false);
-        row->search->setVisible(true);
         row->title->setText(titleText());
         row->summary->setText(library.isImporting() ? core::formatSummary(library, tracks) + i18n::tr(" · Leyendo música…")
                                                     : core::formatSummary(library, tracks));
         if (library.tracks().empty() && !library.isImporting() && destination.section != Section::Playlist
             && !isSavedOnline()) {
-            row->search->setVisible(false);
             row->summary->setText({});
             row->requestLayout();
             showPage(empty);
@@ -554,8 +540,12 @@ protected:
         bar->setAvailableRect({barX, barY, barWidth, PlayerBar::kHeight});
         bar->setLyricsCentered(width / 2.0, lyrics->isOpen());
         header->setGeometry({0, 0, width, kHeaderHeight});
-        shield->setGeometry({0, kHeaderHeight, width, std::max(0.0, height - kHeaderHeight)});
-        suggestions->setGeometry({width - 16 - kOnlineSearchWidth, kHeaderHeight - 4, kOnlineSearchWidth, suggestions->height()});
+        const double searchX = SideBar::kSearchInset;
+        const double searchBottom = kHeaderHeight + SideBar::kSearchTopMargin + SideBar::kSearchHeight;
+        const double dropdownTop = searchBottom + SideBar::kSearchSpacing;
+        shield->setGeometry({0, dropdownTop, width, std::max(0.0, height - dropdownTop)});
+        const double dropdownWidth = std::min(kOnlineSearchWidth, std::max(120.0, width - searchX - 12));
+        suggestions->setGeometry({searchX, dropdownTop, dropdownWidth, suggestions->height()});
         row->sidebarWidth = left;
         row->requestLayout();
         divider->setSidebarWidth(left);
@@ -595,23 +585,23 @@ MainWindow::MainWindow(core::Library& library, core::Player& player, core::Backe
     m_root->sidebar->onSelected = [this](const Destination& destination) { open(destination); };
     m_root->albums->onOpened = [this](const core::Album& album) { openAlbum(album); };
     m_root->row->back->onClicked = [this] { back(); };
-    m_root->row->search->onTextChanged = [this] {
+    m_root->sidebar->search()->onTextChanged = [this] {
         if (m_root->destination.section != Section::Online)
             m_root->fill();
-        else if (m_root->row->search->text().empty())
+        else if (m_root->sidebar->search()->text().empty())
             hideSuggestions();
     };
-    m_root->row->search->onTextEdited = [this] {
-        if (m_root->destination.section == Section::Online && !m_root->row->search->text().empty())
+    m_root->sidebar->search()->onTextEdited = [this] {
+        if (m_root->destination.section == Section::Online && !m_root->sidebar->search()->text().empty())
             m_suggestDelay.start();
     };
-    m_root->row->search->onKey = [this](const KeyEvent& event) { return searchKey(event); };
-    m_root->row->search->onAccepted = [this] {
+    m_root->sidebar->search()->onKey = [this](const KeyEvent& event) { return searchKey(event); };
+    m_root->sidebar->search()->onAccepted = [this] {
         if (m_root->destination.section != Section::Online)
             return;
         hideSuggestions();
         // La misma solo se repite si falló.
-        if (m_root->row->search->text() != m_root->onlineQuery || !m_root->results[size_t(m_root->filter)].error.empty())
+        if (m_root->sidebar->search()->text() != m_root->onlineQuery || !m_root->results[size_t(m_root->filter)].error.empty())
             searchOnline();
     };
     m_root->suggestions->onChosen = [this](const std::string& text) { setSearch(text); };
@@ -714,14 +704,13 @@ void MainWindow::open(const Destination& destination)
     if (!sameDestination) {
         const bool online = destination.section == Section::Online;
         hideSuggestions();
-        m_root->row->searchWidth = online ? kOnlineSearchWidth : 200;
-        m_root->row->search->setPlaceholder(online ? i18n::tr("Buscar en YouTube") : i18n::tr("Buscar"));
-        m_root->row->search->setText(online ? m_root->onlineQuery : std::string());
+        m_root->sidebar->search()->setPlaceholder(online ? i18n::tr("Buscar en YouTube") : i18n::tr("Buscar"));
+        m_root->sidebar->search()->setText(online ? m_root->onlineQuery : std::string());
     }
     m_root->fill();
     // Ya visible: sin música local estaba oculto.
     if (!sameDestination && destination.section == Section::Online)
-        m_root->row->search->setFocus(FocusReason::Other);
+        m_root->sidebar->search()->setFocus(FocusReason::Other);
 }
 
 const Destination& MainWindow::destination() const
@@ -734,7 +723,6 @@ void MainWindow::openAlbum(const core::Album& album)
     m_root->openedAlbum = album;
     m_root->album->setAlbum(album, false);
     m_root->row->navigation->setVisible(true);
-    m_root->row->search->setVisible(false);
     m_root->row->title->setText(i18n::tr("Álbumes"));
     m_root->row->summary->setText({});
     m_root->row->requestLayout();
@@ -743,7 +731,7 @@ void MainWindow::openAlbum(const core::Album& album)
 
 void MainWindow::setSearch(const std::string& text)
 {
-    m_root->row->search->setText(text);
+    m_root->sidebar->search()->setText(text);
     if (m_root->destination.section == Section::Online)
         searchOnline();
     else
@@ -754,7 +742,7 @@ void MainWindow::searchOnline()
 {
     hideSuggestions();
     ++m_searchRequest;
-    m_root->onlineQuery = m_root->row->search->text();
+    m_root->onlineQuery = m_root->sidebar->search()->text();
     if (m_root->onlineQuery.find_first_not_of(' ') == std::string::npos)
         m_root->onlineQuery.clear();
     m_root->results.fill({});
@@ -963,7 +951,7 @@ void MainWindow::playArtistOf(core::TrackId id)
 
 void MainWindow::suggest()
 {
-    const std::string typed = m_root->row->search->text();
+    const std::string typed = m_root->sidebar->search()->text();
     const int request = ++m_suggestRequest;
     using cutefish::base::json::Value;
     m_backend.call("suggest", Value::object({{"query", typed}}),
@@ -1000,7 +988,7 @@ bool MainWindow::searchKey(const KeyEvent& event)
     if (event.key != key::Down && event.key != key::Up)
         return false;
     // Lo elegido se ve en el buscador, y se puede seguir escribiendo.
-    m_root->row->search->setText(m_root->suggestions->move(event.key == key::Down ? 1 : -1));
+    m_root->sidebar->search()->setText(m_root->suggestions->move(event.key == key::Down ? 1 : -1));
     return true;
 }
 
@@ -1386,6 +1374,18 @@ void MainWindow::buildMenu()
     });
     controls->setItemKeyEquivalent(controls->addItem(i18n::tr("Ecualizador"), [this] { showEqualizer(); }), "e",
                                    ControlModifier | ShiftModifier);
+    Menu* crossfade = controls->addSubmenu(i18n::tr("Fundido cruzado"));
+    std::array<size_t, 6> crossfadeItems {};
+    for (int seconds = 0; seconds <= 5; ++seconds) {
+        const std::string label = seconds == 0
+                ? i18n::tr("Desactivado")
+                : std::to_string(seconds) + " " + (seconds == 1 ? i18n::tr("segundo") : i18n::tr("segundos"));
+        crossfadeItems[size_t(seconds)] = crossfade->addItem(label, [this, seconds] { m_player.setCrossfadeSeconds(seconds); });
+    }
+    crossfade->onAboutToShow = [this, crossfade, crossfadeItems] {
+        for (int seconds = 0; seconds <= 5; ++seconds)
+            crossfade->setItemChecked(crossfadeItems[size_t(seconds)], seconds == m_player.crossfadeSeconds());
+    };
     controls->onAboutToShow = [this, controls, shuffle, notify] {
         controls->setItemChecked(shuffle, m_player.shuffle());
         controls->setItemChecked(notify, notifies && notifies());
@@ -1417,8 +1417,8 @@ void MainWindow::addShortcuts()
     m_window.addShortcut(ControlModifier, key::letter('n'), [this] { newPlaylist({}); });
     m_window.addShortcut(ControlModifier, key::letter('f'), [this] {
         m_root->lyrics->close();
-        if (m_root->row->search->isVisible())
-            m_root->row->search->setFocus(FocusReason::Keyboard);
+        if (m_root->sidebar->search()->isVisible())
+            m_root->sidebar->search()->setFocus(FocusReason::Keyboard);
     });
     m_window.addShortcut(ControlModifier, key::letter('l'), [this] { toggleLyrics(); });
     m_window.addShortcut(ControlModifier | ShiftModifier, key::letter('e'), [this] { toggleEqualizer(); });
@@ -1430,7 +1430,7 @@ void MainWindow::addShortcuts()
             m_root->lyrics->close();
         else if (!m_root->places.empty() || m_root->isAlbumOpen())
             back();
-        else if (!m_root->row->search->text().empty())
+        else if (!m_root->sidebar->search()->text().empty())
             setSearch({});
     });
     static constexpr Section kSections[] = {Section::Songs, Section::Albums, Section::Artists, Section::Genres,

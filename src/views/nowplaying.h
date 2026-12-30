@@ -52,17 +52,15 @@ private:
     cutefish::ui::Label* m_title;
 };
 
-// El panel que se abre desde la barra: la canción, su tiempo y los controles.
+// El panel que se abre desde la barra: la carátula a la izquierda y la
+// canción, su tiempo y los controles a la derecha.
 class NowPlayingPanel : public cutefish::ui::View
 {
 public:
-    static constexpr cutefish::ui::SizeF kSize {320, 220};
+    static constexpr cutefish::ui::SizeF kSize {420, 148};
     static constexpr double kRadius = 14;
 
     explicit NowPlayingPanel(core::Player& player);
-
-    std::function<void()> onLyrics;
-    std::function<void()> onOpenApplication;
 
 protected:
     void layout() override;
@@ -82,8 +80,6 @@ private:
     IconButton* m_previous;
     IconButton* m_play;
     IconButton* m_next;
-    ActionButton* m_lyrics;
-    ActionButton* m_open;
     core::TrackId m_track = 0;
     cutefish::ui::PopupGlass m_glass;
     cutefish::base::Subscription m_changed;
@@ -96,7 +92,6 @@ class NowPlayingItem
 public:
     explicit NowPlayingItem(core::Player& player);
 
-    std::function<void()> onLyrics;
     std::function<void()> onOpenApplication;
 
 private:

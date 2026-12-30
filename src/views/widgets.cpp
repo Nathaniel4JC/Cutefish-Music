@@ -6,6 +6,7 @@
 #include "ui/color_provider.h"
 #include "ui/painter.h"
 #include "ui/theme.h"
+#include "ui/window.h"
 
 #include <algorithm>
 #include <cmath>
@@ -60,6 +61,10 @@ void Clickable::pointerLeave()
 
 void Clickable::pointerPress(const PointerEvent& event)
 {
+    // Al pulsar un control, el buscador deja de tener el foco para que las
+    // teclas globales (como Espacio) sigan funcionando.
+    if (Window* w = window(); w && w->contentView())
+        w->contentView()->setFocus();
     if (event.button == MouseButton::Right && isEnabled() && onMenu) {
         onMenu(mapToWindow(event.position));
         return;

@@ -104,6 +104,9 @@ configure_file(data/cutefish-music.desktop.in cutefish-music.desktop @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/cutefish-music.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 
 if(BUILD_TESTING)
+    add_test(NAME version COMMAND cutefish-music --version)
+    set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "Music 0\\.0\\.12")
+
     add_executable(cutefish-music-uitest tests/uitest.cpp tests/samplelibrary.cpp tests/simulatedengine.cpp)
     target_link_libraries(cutefish-music-uitest PRIVATE cutefish-music-ui)
     add_test(NAME ui COMMAND cutefish-music-uitest ${CMAKE_CURRENT_BINARY_DIR}/capturas)

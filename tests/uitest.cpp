@@ -240,6 +240,20 @@ int main(int argc, char** argv)
         pumpFrames(window, 40);
         check(std::abs(barView->geometry().width - collapsedWidth) < 1.5, "al salir el puntero se recoge");
     }
+    // El buscador vive en la barra lateral, con la píldora de Configuración.
+    {
+        View* sidebarView = find(window.contentView(), "sidebar");
+        View* searchView = find(window.contentView(), "search");
+        check(sidebarView != nullptr && searchView != nullptr && searchView->parent() == sidebarView,
+              "el buscador está en la barra lateral");
+        if (sidebarView && searchView) {
+            const RectF searchRect = searchView->geometry();
+            check(searchRect.height == views::SideBar::kSearchHeight &&
+                      searchRect.x == views::SideBar::kSearchInset &&
+                      searchRect.width == sidebarView->geometry().width - 2 * views::SideBar::kSearchInset,
+                  "el buscador de la barra usa el estilo del de Configuración");
+        }
+    }
     {
         auto* addButton = dynamic_cast<HeaderButton*>(find(window.contentView(), "add"));
         auto* backButton = dynamic_cast<HeaderButton*>(find(window.contentView(), "back"));
@@ -514,9 +528,9 @@ int main(int argc, char** argv)
     }
     main.open({Section::Songs});
 
-    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "0.0.11" &&
+    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "0.0.12" &&
               std::string(version::kAuthor) == "Nathaniel4JC",
-          "nombre Music, versión 0.0.11 y autor Nathaniel4JC");
+          "nombre Music, versión 0.0.12 y autor Nathaniel4JC");
     main.showAbout();
     settle(app);
     Window* aboutWindow = nullptr;
@@ -754,6 +768,41 @@ int main(int argc, char** argv)
         controls->close();
     settle(app);
 
+    // Fundido cruzado en Controles, debajo del Ecualizador y con submenú.
+    {
+        controls->popup(&window, {120, 40});
+        settle(app);
+        check(controls->isOpen() && controls->window(), "se abre Controles para el fundido cruzado");
+        if (controls->window()) {
+            View* eqItem = findByText(controls->window()->contentView(), i18n::tr("Ecualizador"));
+            View* crossItem = findByText(controls->window()->contentView(), i18n::tr("Fundido cruzado"));
+            check(eqItem && crossItem && controls->submenu(9) == nullptr && controls->submenu(10) != nullptr,
+                  "Fundido cruzado está debajo de Ecualizador");
+            for (int i = 0; i < 9; ++i)
+                TestInput::typeKey(*controls->window(), key::Down);
+            TestInput::typeKey(*controls->window(), key::Right);
+            settle(app);
+            Window* submenu = &top();
+            check(submenu != controls->window() && submenu != &window &&
+                      findByText(submenu->contentView(), std::string("2 ") + i18n::tr("segundos")) != nullptr,
+                  "al pasar por Fundido cruzado se abre el submenú");
+            if (submenu != controls->window() && submenu != &window) {
+                // El submenú abre en Desactivado; dos abajo elige 2 segundos.
+                for (int i = 0; i < 2; ++i)
+                    TestInput::typeKey(*submenu, key::Down);
+                TestInput::typeKey(*submenu, key::Return);
+            }
+        }
+        settle(app);
+        if (controls->isOpen())
+            controls->close();
+        settle(app);
+        check(player.crossfadeSeconds() == 2, "elegir 2 segundos activa el fundido cruzado");
+        player.setCrossfadeSeconds(9);
+        check(player.crossfadeSeconds() == 5, "el fundido cruzado admite de 0 a 5 segundos");
+        player.setCrossfadeSeconds(2);
+    }
+
     // YouTube.
     main.open({Section::Online});
     capture("21-youtube");
@@ -816,6 +865,10 @@ int main(int argc, char** argv)
         check(backend.suggests.size() == 1 && backend.suggests[0].first == "Soda", "pide sugerencias una vez, al hacer una pausa");
         suggest(R"("soda stereo","soda stereo en la ciudad de la furia","música ligera soda")");
         check(list->isVisible(), "y las muestra");
+        View* searchView = find(window.contentView(), "search");
+        check(searchView && list->geometry().x == searchView->geometry().x &&
+                  list->geometry().y > searchView->geometry().y + searchView->geometry().height,
+              "las sugerencias salen bajo el buscador de la barra lateral");
         TestInput::typeKey(window, key::Down);
         TestInput::typeKey(window, key::Down);
         capture("31-sugerencias");
@@ -1224,12 +1277,16 @@ int main(int argc, char** argv)
         Window popup;
         popup.resize(views::NowPlayingPanel::kSize);
         auto content = std::make_unique<views::NowPlayingPanel>(player);
-        int lyrics = 0, opened = 0;
-        content->onLyrics = [&] { ++lyrics; };
-        content->onOpenApplication = [&] { ++opened; };
         popup.setContentView(std::move(content));
         popup.show();
         popup.grab().savePng(directory + "/40-panel-barra.png");
+        View* cover = find(popup.contentView(), "panel-cover");
+        View* play = find(popup.contentView(), "panel-play");
+        check(cover != nullptr && play != nullptr && cover->geometry().x < play->geometry().x &&
+                  cover->geometry().y <= play->geometry().y,
+              "el panel de la barra pone la carátula a la izquierda y los controles a la derecha");
+        check(find(popup.contentView(), "panel-lyrics") == nullptr && find(popup.contentView(), "panel-open") == nullptr,
+              "el panel de la barra ya no tiene los botones de letra ni de abrir Music");
         const auto press = [&](const std::string& name) {
             View* view = find(popup.contentView(), name);
             TestInput::click(popup, view->mapToWindow({view->geometry().width / 2, view->geometry().height / 2}));
@@ -1244,9 +1301,6 @@ int main(int argc, char** argv)
         check(player.current()->id == 1, "y vuelve a la anterior");
         press("panel-seek");
         check(player.position() > 1, "su línea de tiempo salta");
-        press("panel-lyrics");
-        press("panel-open");
-        check(lyrics == 1 && opened == 1, "abre la letra y la aplicación");
 
         Window bar;
         bar.resize({200, 28});
