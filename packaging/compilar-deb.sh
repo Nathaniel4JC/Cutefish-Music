@@ -104,9 +104,10 @@ export SOURCE_DATE_EPOCH=$date
 cat > "$doc/changelog" <<END
 $package ($version) stable; urgency=medium
 
-  * Versión $version. Corrige el mini reproductor de la barra superior: el panel
-    y el menú contextual ya no se abren a la vez ni hacen desaparecer el elemento
-    de la barra. Interfaz en inglés por defecto (CUTEFISH_MUSIC_LANG=es para
+  * Versión $version. El panel de reproducción flotante usa ahora el mismo
+    desenfoque y velo que los menús contextuales: sigma 4 y saturación 2, con
+    velo blanco esmerilado en claro y gris en oscuro. Interfaz en inglés por
+    defecto (CUTEFISH_MUSIC_LANG=es para
     español), ecualizador de nueve bandas con presets y atajo Ctrl+Mayús+E,
     fundido cruzado en Controles (desactivado o 1–5 segundos), buscador en la
     barra lateral al estilo de Configuración, mini reproductor de la barra

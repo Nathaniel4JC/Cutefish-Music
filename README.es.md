@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-GPL--3.0-blue.svg" alt="Licencia: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.0.13-blue.svg" alt="Versión 0.0.13">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.0.14-blue.svg" alt="Versión 0.0.14">
   <a href="README.md"><img src="https://img.shields.io/badge/language-english-blue.svg" alt="English"></a>
 </p>
 
@@ -67,7 +67,7 @@ Reúne en una sola biblioteca los archivos de tu computadora y la música de You
 Para Debian 13 con Cutefish en computadoras de 64 bits (amd64). Descarga el `.deb` de la [última versión](https://github.com/Nathaniel4JC/Cutefish-Music/releases/latest) e instálalo desde la carpeta donde quedó:
 
 ```sh
-sudo apt install ./cutefish-music-0.0.13.deb
+sudo apt install ./cutefish-music-0.0.14.deb
 ```
 
 `apt` instala lo que falte. La aplicación aparece en el lanzador como **Music** con el icono de Cutefish Music. Para desinstalarla:

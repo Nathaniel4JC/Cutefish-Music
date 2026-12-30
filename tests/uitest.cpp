@@ -528,9 +528,9 @@ int main(int argc, char** argv)
     }
     main.open({Section::Songs});
 
-    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "0.0.13" &&
+    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "0.0.14" &&
               std::string(version::kAuthor) == "Nathaniel4JC",
-          "nombre Music, versión 0.0.13 y autor Nathaniel4JC");
+          "nombre Music, versión 0.0.14 y autor Nathaniel4JC");
     main.showAbout();
     settle(app);
     Window* aboutWindow = nullptr;
