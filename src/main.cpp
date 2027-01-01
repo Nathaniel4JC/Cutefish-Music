@@ -163,9 +163,10 @@ private:
         m_player.setNormalizeVolume(m_preferences.normalizeVolume());
         m_player.setCrossfadeSeconds(m_preferences.effectiveCrossfadeSeconds());
         updateMenubarItem();
-        if (m_window)
+        if (m_window) {
             m_window->setYouTubeEnabled(m_preferences.youtubeMusic());
-        m_window->setYouTubeAccount(m_auth.isSignedIn());
+            m_window->setYouTubeAccount(m_auth.isSignedIn());
+        }
         m_settings.sync();
     }
 
