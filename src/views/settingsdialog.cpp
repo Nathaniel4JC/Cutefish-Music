@@ -163,8 +163,8 @@ protected:
         y = placeSwitchRow(m_gaplessTitle, m_gapless, y, width);
         y = placeSwitchRow(m_normalizeTitle, m_normalize, y, width);
         y = placeSwitchRow(m_crossfadeTitle, m_crossfade, y, width);
-        m_crossfadeSlider->setGeometry({0, y, width - 56, kSliderHeight});
-        placeLabel(m_crossfadeValue, width - 52, y, 52, kSliderHeight);
+        m_crossfadeSlider->setGeometry({0, y, width - 70, kSliderHeight});
+        placeLabel(m_crossfadeValue, width - 66, y, 66, kSliderHeight);
         y += kSliderHeight + kSectionGap;
 
         m_menubarHeader->setGeometry({0, y, width, kHeaderHeight});

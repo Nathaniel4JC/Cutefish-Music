@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-GPL--3.0-blue.svg" alt="Licencia: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/versi%C3%B3n-1.0.4-blue.svg" alt="Versión 1.0.4">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-1.0.5-blue.svg" alt="Versión 1.0.5">
   <a href="README.md"><img src="https://img.shields.io/badge/language-english-blue.svg" alt="English"></a>
 </p>
 
@@ -68,7 +68,7 @@ Reúne los archivos de tu computadora y YouTube Music en una sola biblioteca: ex
 Para Debian 13 con Cutefish en equipos de 64 bits (amd64). Descarga el `.deb` de la [última versión](https://github.com/Nathaniel4JC/Cutefish-Music/releases/latest) e instálalo desde la carpeta donde lo guardaste:
 
 ```sh
-sudo apt install ./cutefish-music-1.0.4.deb
+sudo apt install ./cutefish-music-1.0.5.deb
 ```
 
 `apt` instala las dependencias que falten. La aplicación aparece en el lanzador como **Music** con el icono de Cutefish Music. Para desinstalarla:
@@ -154,8 +154,8 @@ El icono de cada canción de YouTube muestra su estado: **+** sin guardar, **nub
 | Biblioteca, me gusta y listas | `~/.local/share/cutefish-music/biblioteca.db` |
 | Descargas de YouTube (.m4a) | `~/.local/share/cutefish-music/descargas` |
 | Carátulas y letras | `~/.cache/cutefish-music` |
-| Ajustes, presets del ecualizador y estado de la ventana | `~/.config/cutefish/cutefish-music` |
-| Sesión de YouTube Music | `~/.config/cutefish/cutefish-music/youtube-cookies.txt` (solo con sesión iniciada) |
+| Ajustes, presets del ecualizador y estado de la ventana | `~/.config/cutefish/cutefish-music.conf` |
+| Sesión de YouTube Music | `~/.local/share/cutefish-music/youtube-cookies.txt` (solo con sesión iniciada) |
 
 ## Sobre YouTube
 

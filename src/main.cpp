@@ -72,7 +72,7 @@ public:
         : m_app(app)
         , m_library(base::paths::dataHome() + "/cutefish-music/biblioteca.db", base::paths::cacheHome() + "/cutefish-music/caratulas")
         , m_backend(backendProgram(), base::paths::cacheHome() + "/cutefish-music/youtube",
-                    base::paths::cutefishConfig("cutefish-music") + "/youtube-cookies.txt")
+                    base::paths::dataHome() + "/cutefish-music/youtube-cookies.txt")
         , m_covers(m_library, m_backend, base::paths::cacheHome() + "/cutefish-music/youtube/caratulas")
         , m_downloads(m_library, m_backend, base::paths::dataHome() + "/cutefish-music/descargas")
         , m_player(m_library, std::make_unique<core::StreamingEngine>(std::make_unique<core::MpvEngine>(), m_backend))

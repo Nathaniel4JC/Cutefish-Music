@@ -35,8 +35,9 @@ public:
     // El fundido cruzado: encendido y los segundos que recuerda el deslizador.
     bool crossfade() const { return m_crossfadeSeconds > 0; }
     void setCrossfade(bool on);
-    // De 1 a 5 segundos; si está encendido, se aplica en el momento.
-    int crossfadeSeconds() const { return m_crossfadeSeconds; }
+    // De 1 a 5 segundos: el valor que recuerda el deslizador aunque el fundido
+    // esté apagado.
+    int crossfadeSeconds() const { return m_crossfadePreference; }
     void setCrossfadeSeconds(int seconds);
     // Lo que se le pasa al reproductor: 0 si está apagado.
     int effectiveCrossfadeSeconds() const { return crossfade() ? m_crossfadeSeconds : 0; }
