@@ -110,7 +110,7 @@ cat > "$doc/changelog" <<END
 $package ($version) stable; urgency=medium
 
   * Versión $version. Cutefish Music se presenta como aplicación propia:
-    panel de Ajustes esmerilado (audio mono, reproducción sin cortes,
+    panel de Ajustes esmerilado en Music > Ajustes (audio mono, reproducción sin cortes,
     normalizar el volumen, fundido cruzado con interruptor y deslizador de
     1–5 s, reproductor de la barra superior, YouTube Music con inicio de
     sesión en el navegador y Tu biblioteca, y actualizaciones desde GitHub
@@ -151,7 +151,7 @@ Homepage: $homepage
 Description: Native music player for Cutefish with YouTube Music integration
  Music brings together the music on your computer and YouTube songs in one
  library, to listen with an internet connection or download for offline use.
- A frosted Settings panel (click the app name in the menu bar or Ctrl+,) holds
+ A frosted Settings panel (Music > Settings in the menu bar, or Ctrl+,) holds
  Mono Audio, Gapless Playback, Normalize Volume, Crossfade (on/off and 1-5
  seconds), the top-bar player switch, YouTube Music (on/off and browser sign-in
  with your account library) and GitHub updates (ask first or install

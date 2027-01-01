@@ -1476,11 +1476,7 @@ void MainWindow::buildMenu()
     m_menu = std::make_unique<Menu>();
     Menu* application = m_menu->addSubmenu(version::kName);
     application->setRole(MenuRole::Application);
-    // Pulsar el nombre de la aplicación abre Ajustes en vez de un menú.
-    application->onAboutToShow = [this, application] {
-        showSettings();
-        Application::instance()->loop().post([application] { application->close(); });
-    };
+    // El menú de la aplicación: Ajustes, Acerca de y Salir.
     application->setItemKeyEquivalent(application->addItem(i18n::tr("Ajustes…"), [this] { showSettings(); }), ",",
                                       ControlModifier);
     application->addItem(std::string(i18n::tr("Acerca de ")) + version::kName, [this] { showAbout(); });

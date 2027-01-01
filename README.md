@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg" alt="License: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/version-1.0.1-blue.svg" alt="Version 1.0.1">
+  <img src="https://img.shields.io/badge/version-1.0.2-blue.svg" alt="Version 1.0.2">
   <a href="README.es.md"><img src="https://img.shields.io/badge/idioma-espa%C3%B1ol-blue.svg" alt="Español"></a>
 </p>
 
@@ -23,7 +23,7 @@ It brings the files on your computer and YouTube Music together in one library: 
 ## Features
 
 - **Local music library** — add folders or individual files (or drag them onto the window) and browse by Songs, Albums, Artists, Genres or Recently Added. Cover art comes from tags or album folders, and your audio files are never modified.
-- **Settings panel** — click the app name **Music** in the menu bar (or press **Ctrl+,**) to open a frosted panel styled like the equalizer. It holds:
+- **Settings panel** — open **Music → Settings…** from the menu bar (or press **Ctrl+,**) for a frosted panel styled like the equalizer. It holds:
   - **Mono Audio**, **Gapless Playback** and **Normalize Volume** switches, applied live to the audio engine.
   - **Crossfade**: an on/off switch and a 1–5 second slider. The same options remain in **Controls → Crossfade**.
   - **Menubar player**: turns the top-bar mini player off or on.
@@ -68,7 +68,7 @@ It brings the files on your computer and YouTube Music together in one library: 
 For Debian 13 with Cutefish on 64-bit (amd64) computers. Download the `.deb` from the [latest release](https://github.com/Nathaniel4JC/Cutefish-Music/releases/latest) and install it from the folder where it was saved:
 
 ```sh
-sudo apt install ./cutefish-music-1.0.1.deb
+sudo apt install ./cutefish-music-1.0.2.deb
 ```
 
 `apt` installs any missing dependencies. The app appears in the launcher as **Music** with the Cutefish Music icon. To uninstall it:
@@ -116,7 +116,7 @@ It appears in the launcher as **Music**. To update, run `git pull` and repeat th
 
 | To… | Do this |
 | --- | --- |
-| Open Settings | Click **Music** in the menu bar, press Ctrl+, or **Music → Settings…** |
+| Open Settings | **Music → Settings…** in the menu bar, or Ctrl+, |
 | Change the language | It follows the Cutefish session language; override with `CUTEFISH_MUSIC_LANG=es` or `en` |
 | Add music | The + button at the top, Ctrl+O, or drag folders into the window |
 | Expand or collapse the player | Hover over the floating panel at the bottom; at rest it shows the cover, song details and timeline |

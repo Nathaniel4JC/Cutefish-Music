@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-GPL--3.0-blue.svg" alt="Licencia: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/versi%C3%B3n-1.0.1-blue.svg" alt="Versión 1.0.1">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-1.0.2-blue.svg" alt="Versión 1.0.2">
   <a href="README.md"><img src="https://img.shields.io/badge/language-english-blue.svg" alt="English"></a>
 </p>
 
@@ -23,7 +23,7 @@ Reúne los archivos de tu computadora y YouTube Music en una sola biblioteca: ex
 ## Características
 
 - **Biblioteca local** — añade carpetas o archivos (o arrástralos a la ventana) y explora por Canciones, Álbumes, Artistas, Géneros o Añadidas hace poco. Las carátulas salen de las etiquetas o de la carpeta del álbum, y tus archivos nunca se modifican.
-- **Panel de Ajustes** — pulsa el nombre **Music** en la barra de menús (o **Ctrl+,**) para abrir un panel esmerilado como el del ecualizador. Incluye:
+- **Panel de Ajustes** — abre **Music → Ajustes…** en la barra de menús (o **Ctrl+,**) para un panel esmerilado como el del ecualizador. Incluye:
   - Interruptores de **Audio mono**, **Reproducción sin cortes** y **Normalizar el volumen**, aplicados al momento en el motor de audio.
   - **Fundido cruzado**: interruptor de encendido y deslizador de 1 a 5 segundos. Las mismas opciones siguen en **Controles → Fundido cruzado**.
   - **Reproductor de la barra superior**: lo apaga o lo enciende.
@@ -68,7 +68,7 @@ Reúne los archivos de tu computadora y YouTube Music en una sola biblioteca: ex
 Para Debian 13 con Cutefish en equipos de 64 bits (amd64). Descarga el `.deb` de la [última versión](https://github.com/Nathaniel4JC/Cutefish-Music/releases/latest) e instálalo desde la carpeta donde lo guardaste:
 
 ```sh
-sudo apt install ./cutefish-music-1.0.1.deb
+sudo apt install ./cutefish-music-1.0.2.deb
 ```
 
 `apt` instala las dependencias que falten. La aplicación aparece en el lanzador como **Music** con el icono de Cutefish Music. Para desinstalarla:
@@ -116,7 +116,7 @@ Aparece en el lanzador como **Music**. Para actualizar, ejecuta `git pull` y rep
 
 | Para… | Haz esto |
 | --- | --- |
-| Abrir Ajustes | Pulsa **Music** en la barra de menús, **Ctrl+,** o **Music → Ajustes…** |
+| Abrir Ajustes | **Music → Ajustes…** en la barra de menús, o **Ctrl+,** |
 | Cambiar el idioma | Sigue el idioma de la sesión de Cutefish; fuérzalo con `CUTEFISH_MUSIC_LANG=es` o `en` |
 | Añadir música | El botón + de arriba, Ctrl+O o arrastra carpetas a la ventana |
 | Desplegar o recoger el panel | Pasa el puntero por el panel flotante de abajo; en reposo muestra la carátula, los datos y la línea de tiempo |
