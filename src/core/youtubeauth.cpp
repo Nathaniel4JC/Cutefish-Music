@@ -36,9 +36,15 @@ void YouTubeAuth::setState(State state)
 
 void YouTubeAuth::refreshStatus()
 {
+    if (m_checking || isWaiting() || m_state == State::SignedIn)
+        return;
+    m_checking = true;
     m_backend.call("authStatus", cutefish::base::json::Value::object(), [this](const auto& result, const std::string& error) {
+        m_checking = false;
         if (!error.empty()) {
-            // Sin servicio no se sabe; se queda como estaba.
+            // Sin servicio no hay sesión que valga, pero el botón debe quedar
+            // disponible para intentarlo cuando vuelva.
+            setState(State::SignedOut);
             return;
         }
         const bool signedIn = result["signedIn"].toBool(false);

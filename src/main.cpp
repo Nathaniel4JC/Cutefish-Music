@@ -167,6 +167,10 @@ private:
             m_window->setYouTubeEnabled(m_preferences.youtubeMusic());
             m_window->setYouTubeAccount(m_auth.isSignedIn());
         }
+        // Al encender YouTube Music, o si el servicio no se había consultado,
+        // se mira si hay sesión guardada para habilitar «Iniciar sesión».
+        if (m_preferences.youtubeMusic() && m_auth.state() == core::YouTubeAuth::State::Unknown)
+            m_auth.refreshStatus();
         m_settings.sync();
     }
 

@@ -55,6 +55,8 @@ private:
     State m_state = State::Unknown;
     std::string m_error;
     int m_attempts = 0;
+    // Ya se preguntó al servicio por la sesión guardada.
+    bool m_checking = false;
     // Mira de vez en cuando si el navegador ya tiene la sesión.
     cutefish::base::Timer m_poll;
 };

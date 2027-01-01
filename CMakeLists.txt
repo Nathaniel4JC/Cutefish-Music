@@ -113,7 +113,7 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/cutefish-music.desktop DESTINATION ${C
 
 if(BUILD_TESTING)
     add_test(NAME version COMMAND cutefish-music --version)
-    set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "Music 1\\.0\\.2")
+    set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "Music 1\\.0\\.3")
 
     add_executable(cutefish-music-uitest tests/uitest.cpp tests/samplelibrary.cpp tests/simulatedengine.cpp)
     target_link_libraries(cutefish-music-uitest PRIVATE cutefish-music-ui)
