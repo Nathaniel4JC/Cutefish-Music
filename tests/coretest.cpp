@@ -3,6 +3,7 @@
 //   cutefish-music-coretest biblioteca|guardadas|abrir|letra|sonido|youtube|ecualizador|ajustes
 //   cutefish-music-coretest internet build/cutefish-music-backend
 #include "core/backend.h"
+#include "core/browsercookies.h"
 #include "core/catalog.h"
 #include "core/downloads.h"
 #include "core/equalizer.h"
@@ -1029,6 +1030,45 @@ int main(int argc, char** argv)
         testEqualizer();
     if (part.empty() || part == "ajustes")
         testSettings();
+    if (part == "cookies") {
+        // Diagnóstico: ¿encuentra alguna sesión de Google en los navegadores?
+        // Con el programa del servicio como segundo argumento, además la
+        // comprueba contra YouTube Music (signIn + authStatus).
+        const auto session = core::findBrowserSession();
+        if (!session) {
+            std::printf("sin sesión de navegador\n");
+            return 1;
+        }
+        std::printf("navegador: %s (%zu bytes)\n", session->browser.c_str(), session->cookie.size());
+        if (argc > 2) {
+            cutefish::base::EventLoop loop;
+            cutefish::base::file::TemporaryDirectory temporary(fs::temp_directory_path().string(), "cutefish-music-");
+            const fs::path temporaryPath = temporary.path();
+            const std::string cookies = (temporaryPath / "cookies.txt").string();
+            core::Backend backend(argv[2], (temporaryPath / "cache").string(), cookies);
+            int code = 1;
+            cutefish::base::json::Value params = cutefish::base::json::Value::object();
+            params.insert("cookie", session->cookie);
+            backend.call("signIn", params, [&](const cutefish::base::json::Value& result, const std::string& error) {
+                std::printf("signIn: %s\n", !error.empty() ? error.c_str() : result.serialize().c_str());
+                backend.call("library", cutefish::base::json::Value::object(),
+                             [&](const cutefish::base::json::Value& library, const std::string& libraryError) {
+                                 if (!libraryError.empty()) {
+                                     std::printf("library: %s\n", libraryError.c_str());
+                                 } else {
+                                     std::printf("library: %zu tarjetas, %zu canciones\n",
+                                                 library["cards"].toArray().size(), library["tracks"].toArray().size());
+                                     code = 0;
+                                 }
+                                 loop.quit();
+                             });
+            });
+            loop.startTimer(std::chrono::milliseconds(40000), false, [&] { loop.quit(); });
+            loop.run();
+            return code;
+        }
+        return 0;
+    }
     if (part == "internet" && argc > 2)
         testInternet(argv[2]);
     std::printf(failures ? "%d fallos\n" : "todo bien\n", failures);

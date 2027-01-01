@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-GPL--3.0-blue.svg" alt="Licencia: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/versi%C3%B3n-1.0.3-blue.svg" alt="Versión 1.0.3">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-1.0.4-blue.svg" alt="Versión 1.0.4">
   <a href="README.md"><img src="https://img.shields.io/badge/language-english-blue.svg" alt="English"></a>
 </p>
 
@@ -68,7 +68,7 @@ Reúne los archivos de tu computadora y YouTube Music en una sola biblioteca: ex
 Para Debian 13 con Cutefish en equipos de 64 bits (amd64). Descarga el `.deb` de la [última versión](https://github.com/Nathaniel4JC/Cutefish-Music/releases/latest) e instálalo desde la carpeta donde lo guardaste:
 
 ```sh
-sudo apt install ./cutefish-music-1.0.3.deb
+sudo apt install ./cutefish-music-1.0.4.deb
 ```
 
 `apt` instala las dependencias que falten. La aplicación aparece en el lanzador como **Music** con el icono de Cutefish Music. Para desinstalarla:
@@ -159,7 +159,7 @@ El icono de cada canción de YouTube muestra su estado: **+** sin guardar, **nub
 
 ## Sobre YouTube
 
-Cutefish Music no está afiliado a YouTube ni a Google y no usa una API oficial, así que la búsqueda o la reproducción pueden fallar cuando YouTube cambia algo. Respeta los derechos de los artistas y los términos de YouTube, que limitan las descargas. Iniciar sesión copia las cookies de tu navegador (Firefox, Chromium, Chrome, Brave, Edge o Vivaldi) después de entrar en music.youtube.com; cerrar sesión borra la copia guardada.
+Cutefish Music no está afiliado a YouTube ni a Google y no usa una API oficial, así que la búsqueda o la reproducción pueden fallar cuando YouTube cambia algo. Respeta los derechos de los artistas y los términos de YouTube, que limitan las descargas. Iniciar sesión copia las cookies de tu navegador (Firefox, Chromium, Chrome, Brave, Edge, Vivaldi, Ardia u otros basados en Chromium) después de entrar en music.youtube.com; cerrar sesión borra la copia guardada.
 
 ## Sobre la letra
 

@@ -6,6 +6,7 @@
 #include <libsecret/secret.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <functional>
@@ -37,8 +38,9 @@ std::string homeDir()
 // openssl enc -aes-128-cbc con la clave derivada de la contraseña de Chromium.
 std::string decryptChromium(const std::string& encrypted, const std::string& password, const std::string& host)
 {
-    // Formato: «v10» (o «v11») y el texto cifrado en AES-128-CBC.
-    if (encrypted.size() < 3 || encrypted.compare(0, 3, "v10") != 0)
+    // Formato: «v10» o «v11» y el texto cifrado en AES-128-CBC (v11 lo usan
+    // algunos navegadores basados en Chromium, como Ardia).
+    if (encrypted.size() < 4 || (encrypted.compare(0, 3, "v10") != 0 && encrypted.compare(0, 3, "v11") != 0))
         return {};
     const std::string salt = "saltysalt";
     unsigned char key[16];
@@ -110,47 +112,80 @@ std::vector<Candidate> candidates()
 {
     const fs::path home = homeDir();
     std::vector<Candidate> out;
-    // Basados en Chromium: cada perfil tiene su Cookies.
-    const std::vector<std::pair<std::string, std::string>> browsers = {
-        {"chromium", ".config/chromium"},
-        {"google-chrome", ".config/google-chrome"},
-        {"Brave", ".config/BraveSoftware/Brave-Browser"},
-        {"microsoft-edge", ".config/microsoft-edge"},
-        {"vivaldi", ".config/vivaldi"},
-        {"Chromium", ".var/app/org.chromium.Chromium/config/chromium"},
-        {"Chrome", ".var/app/com.google.Chrome/config/google-chrome"},
-        {"Brave", ".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser"},
+    std::error_code error;
+
+    // Navegadores basados en Chromium con una carpeta por perfil.
+    std::vector<std::pair<fs::path, std::string>> chromiumRoots = {
+        {home / ".config/chromium", "Chromium"},
+        {home / ".config/chromium-browser", "Chromium"},
+        {home / ".config/google-chrome", "Chrome"},
+        {home / ".config/BraveSoftware/Brave-Browser", "Brave"},
+        {home / ".config/microsoft-edge", "Edge"},
+        {home / ".config/vivaldi", "Vivaldi"},
+        {home / ".config/net.imput.helium", "Helium"},
+        {home / ".config/opera", "Opera"},
+        {home / "snap/chromium/common/chromium", "Chromium"},
+        {home / ".var/app/org.chromium.Chromium/config/chromium", "Chromium"},
+        {home / ".var/app/com.google.Chrome/config/google-chrome", "Chrome"},
+        {home / ".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser", "Brave"},
     };
-    for (const auto& [browser, directory] : browsers) {
-        const fs::path root = home / directory;
-        std::error_code error;
+    // Navegadores que guardan sus perfiles en ~/.local/share/<app>/Chromium
+    // (Ardia y otros hechos con el mismo marco).
+    if (fs::is_directory(home / ".local/share", error)) {
+        for (const auto& entry : fs::directory_iterator(home / ".local/share", error)) {
+            if (!entry.is_directory(error) || !fs::is_directory(entry.path() / "Chromium", error))
+                continue;
+            std::string name = entry.path().filename().string();
+            if (!name.empty())
+                name[0] = char(std::toupper(static_cast<unsigned char>(name[0])));
+            chromiumRoots.push_back({entry.path() / "Chromium", name});
+        }
+    }
+    // Cada perfil tiene su base de cookies; Ardia y otros guardan además las
+    // de sus contenedores/extensions en Storage/ext/<contenedor>/def/Cookies.
+    const auto addProfile = [&out](const fs::path& profile, const std::string& browser) {
+        std::error_code ignored;
+        collectCandidate(profile / "Cookies", browser, true, out);
+        const fs::path extensions = profile / "Storage" / "ext";
+        if (!fs::is_directory(extensions, ignored))
+            return;
+        for (const auto& container : fs::directory_iterator(extensions, ignored)) {
+            if (container.is_directory(ignored))
+                collectCandidate(container.path() / "def" / "Cookies", browser, true, out);
+        }
+    };
+    for (const auto& [root, browser] : chromiumRoots) {
         if (!fs::is_directory(root, error))
             continue;
-        collectCandidate(root / "Default" / "Cookies", browser, true, out);
+        collectCandidate(root / "Cookies", browser, true, out);
         for (const auto& entry : fs::directory_iterator(root, error)) {
             if (!entry.is_directory(error))
                 continue;
             const std::string name = entry.path().filename().string();
-            if (name.rfind("Profile ", 0) == 0 || name == "Guest Profile")
-                collectCandidate(entry.path() / "Cookies", browser, true, out);
+            if (name == "Default" || name.rfind("Profile ", 0) == 0 || name == "Guest Profile")
+                addProfile(entry.path(), browser);
         }
     }
-    // Firefox guarda las cookies sin cifrar en cada perfil.
-    const std::vector<std::string> firefoxRoots = {
-        ".mozilla/firefox",
-        "snap/firefox/common/.mozilla/firefox",
-        ".var/app/org.mozilla.firefox/.mozilla/firefox",
-        ".zen",
-        ".librewolf",
+
+    // Firefox y sus variantes guardan las cookies sin cifrar en cada perfil.
+    const std::vector<std::pair<std::string, std::string>> firefoxRoots = {
+        {".mozilla/firefox", "Firefox"},
+        {".config/mozilla/firefox", "Firefox"},
+        {"snap/firefox/common/.mozilla/firefox", "Firefox"},
+        {".var/app/org.mozilla.firefox/.mozilla/firefox", "Firefox"},
+        {".zen", "Zen"},
+        {".config/zen", "Zen"},
+        {".config/librewolf", "LibreWolf"},
+        {".librewolf", "LibreWolf"},
     };
-    for (const auto& rootPath : firefoxRoots) {
+    for (const auto& [rootPath, browser] : firefoxRoots) {
         const fs::path root = home / rootPath;
-        std::error_code error;
         if (!fs::is_directory(root, error))
             continue;
+        collectCandidate(root / "cookies.sqlite", browser, false, out);
         for (const auto& entry : fs::directory_iterator(root, error)) {
             if (entry.is_directory(error))
-                collectCandidate(entry.path() / "cookies.sqlite", "Firefox", false, out);
+                collectCandidate(entry.path() / "cookies.sqlite", browser, false, out);
         }
     }
     std::sort(out.begin(), out.end(), [](const Candidate& a, const Candidate& b) { return a.modified > b.modified; });
