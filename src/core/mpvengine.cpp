@@ -32,6 +32,8 @@ MpvEngine::MpvEngine(bool silent)
         {"idle", "yes"},           {"vid", "no"},            {"audio-display", "no"},  {"sid", "no"},
         {"sub-auto", "no"},        {"audio-file-auto", "no"}, {"cover-art-auto", "no"}, {"input-default-bindings", "no"},
         {"input-media-keys", "no"}, {"network-timeout", "15"}, {"audio-client-name", version::kName},
+        // Sonido sin cortes entre canciones; Ajustes lo cambia en caliente.
+        {"gapless-audio", "yes"},  {"prefetch-playlist", "yes"}, {"audio-channels", "auto"},
     };
     for (const auto& [name, value] : kOptions)
         mpv_set_option_string(m_mpv, name, value);
@@ -132,7 +134,34 @@ void MpvEngine::setVolume(double volume)
 void MpvEngine::setEqualizer(const Equalizer& equalizer)
 {
     // Se aplica en caliente a la canción actual y queda para las siguientes.
-    mpv_set_property_string(m_mpv, "af", equalizer.filter().c_str());
+    m_equalizer = equalizer;
+    applyFilters();
+}
+
+void MpvEngine::setAudioOptions(const AudioOptions& options)
+{
+    if (options == m_audioOptions)
+        return;
+    const bool gaplessChanged = options.gapless != m_audioOptions.gapless;
+    m_audioOptions = options;
+    if (gaplessChanged) {
+        mpv_set_property_string(m_mpv, "gapless-audio", options.gapless ? "yes" : "no");
+        mpv_set_property_string(m_mpv, "prefetch-playlist", options.gapless ? "yes" : "no");
+    }
+    mpv_set_property_string(m_mpv, "audio-channels", options.mono ? "mono" : "auto");
+    applyFilters();
+}
+
+void MpvEngine::applyFilters()
+{
+    // El ecualizador y, si se pide, la normalización de volumen de FFmpeg.
+    std::string chain = m_equalizer.filter();
+    if (m_audioOptions.normalizeVolume) {
+        if (!chain.empty())
+            chain += ',';
+        chain += "lavfi=[dynaudnorm=f=250:g=15]";
+    }
+    mpv_set_property_string(m_mpv, "af", chain.c_str());
 }
 
 void MpvEngine::drainEvents()

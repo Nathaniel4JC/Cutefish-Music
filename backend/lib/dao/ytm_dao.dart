@@ -680,6 +680,56 @@ class YtmDao {
     );
   }
 
+  /// The signed-in account's library: playlists, albums, artists and songs
+  /// from the "Library" tab of YouTube Music.
+  Future<({List<CardDto> cards, List<TrackDto> tracks})> fetchLibrary() async {
+    final resp = await _api.call(
+      'browse',
+      {'browseId': 'FEmusic_library_landing'},
+      auth: true,
+    );
+    final cards = <CardDto>[];
+    final tracks = <TrackDto>[];
+    final seenCards = <String>{};
+    final seenTracks = <String>{};
+    void visit(dynamic node) {
+      if (node is List) {
+        for (final item in node) {
+          visit(item);
+        }
+        return;
+      }
+      if (node is! Map) return;
+      final twoRow = _map(node['musicTwoRowItemRenderer']);
+      if (twoRow.isNotEmpty) {
+        final card = _parseTwoRowCard(twoRow);
+        if (card != null) {
+          final key = '${card.target.kind.name}:${card.target.id ?? card.title}';
+          if (seenCards.add(key)) cards.add(card);
+        }
+        return;
+      }
+      final list = _map(node['musicResponsiveListItemRenderer']);
+      if (list.isNotEmpty) {
+        final card = _parseListCard(list);
+        if (card != null) {
+          final key = '${card.target.kind.name}:${card.target.id ?? card.title}';
+          if (seenCards.add(key)) cards.add(card);
+        } else {
+          final t = _parseListItem(list);
+          if (t != null && seenTracks.add(t.id)) tracks.add(t);
+        }
+        return;
+      }
+      for (final value in node.values) {
+        visit(value);
+      }
+    }
+
+    visit(resp);
+    return (cards: cards, tracks: tracks);
+  }
+
   // ----------------------------------------------------------------- Canvas
 
   /// Video id to use as the song's Canvas: the song itself when it already

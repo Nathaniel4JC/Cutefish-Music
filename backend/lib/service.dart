@@ -17,12 +17,15 @@ import 'dto/track_dto.dart';
 
 /// Lo que el reproductor puede pedir. Cada método recibe y devuelve JSON.
 class Service {
-  Service({String? cacheDirectory})
-      : this._(InnerTubeDao(cacheDirectory: cacheDirectory), cacheDirectory);
+  Service({String? cacheDirectory, String? cookieFile})
+      : this._(InnerTubeDao(cacheDirectory: cacheDirectory), cacheDirectory,
+            cookieFile);
 
-  Service._(InnerTubeDao api, String? cacheDirectory)
-      : _ytm = YtmDao(api),
+  Service._(InnerTubeDao api, String? cacheDirectory, this._cookieFile)
+      : _api = api,
+        _ytm = YtmDao(api),
         _streams = StreamDao(api) {
+    _loadCookies();
     _catalog = CatalogDao(_ytm);
     _files = FileDao(_streams, api.httpClient);
     _lyrics = LyricsStore(
@@ -31,6 +34,8 @@ class Service {
     _proxy = AudioProxyDao(_streams);
   }
 
+  final InnerTubeDao _api;
+  final String? _cookieFile;
   final YtmDao _ytm;
   final StreamDao _streams;
   late final CatalogDao _catalog;
@@ -72,6 +77,16 @@ class Service {
         await _files.saveCover(
             params['url'] as String, params['path'] as String);
         return const {};
+      case 'authStatus':
+        return {'signedIn': _api.isSignedIn};
+      case 'signIn':
+        return _signIn(params['cookie'] as String);
+      case 'signOut':
+        _api.signOut();
+        _deleteCookies();
+        return {'signedIn': false};
+      case 'library':
+        return _library();
       default:
         throw ArgumentError(tr('Método desconocido: {}', [method]));
     }
@@ -141,6 +156,81 @@ class Service {
   /// del archivo progresivo.
   Future<ResolvedAudioDto> _resolve(TrackDto track) =>
       _streams.resolveAudio(track.id, preferHls: true, track: track);
+
+  // ------------------------------------------------------------ Cuenta
+
+  /// Limpia el texto de cookies que llega de la interfaz: un par `nombre=valor`
+  /// por `;`, sin saltos de línea.
+  static String _cleanCookie(String raw) {
+    final parts = raw.split(';');
+    final kept = <String>[];
+    for (final part in parts) {
+      final piece = part.trim();
+      final eq = piece.indexOf('=');
+      if (eq > 0) kept.add(piece);
+    }
+    return kept.join('; ');
+  }
+
+  void _loadCookies() {
+    final path = _cookieFile;
+    if (path == null || path.isEmpty) return;
+    try {
+      final file = File(path);
+      if (!file.existsSync()) return;
+      final cookie = file.readAsStringSync().trim();
+      if (cookie.isNotEmpty) _api.setSession(cookie: cookie);
+    } catch (_) {}
+  }
+
+  void _saveCookies(String cookie) {
+    final path = _cookieFile;
+    if (path == null || path.isEmpty) return;
+    try {
+      final file = File(path);
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync(cookie);
+      Process.runSync('chmod', ['600', path]);
+    } catch (_) {}
+  }
+
+  void _deleteCookies() {
+    final path = _cookieFile;
+    if (path == null || path.isEmpty) return;
+    try {
+      final file = File(path);
+      if (file.existsSync()) file.deleteSync();
+    } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>> _signIn(String raw) async {
+    final cookie = _cleanCookie(raw);
+    if (!cookie.contains('SAPISID=')) {
+      throw ArgumentError(
+          tr('Las cookies no tienen una sesión de Google válida'));
+    }
+    _api.setSession(cookie: cookie);
+    try {
+      // La biblioteca solo responde con una sesión válida.
+      await _ytm.fetchLibrary();
+    } catch (error) {
+      _api.signOut();
+      rethrow;
+    }
+    _saveCookies(cookie);
+    return {'signedIn': true};
+  }
+
+  Future<Map<String, dynamic>> _library() async {
+    if (!_api.isSignedIn) {
+      return {'cards': const <Map<String, dynamic>>[], 'tracks': const <Map<String, dynamic>>[]};
+    }
+    final found = await _ytm.fetchLibrary();
+    return {
+      'cards': _cards(found.cards),
+      'tracks': _tracks(found.tracks),
+    };
+  }
 }
 
 /// El motivo de un fallo, para mostrárselo al usuario.
@@ -157,5 +247,7 @@ String describeError(Object error) => switch (error) {
       StreamRefusedException(:final reason) when reason.isNotEmpty => reason,
       InnerTubeHttpException(:final status) =>
         tr('YouTube respondió con el error {}', [status]),
+      ArgumentError(:final message) when message is String => message,
       _ => tr('YouTube no dio una respuesta válida'),
-    };
+    
+};

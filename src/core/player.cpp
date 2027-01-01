@@ -261,6 +261,33 @@ void Player::syncVolume()
     m_engine->setVolume(value);
 }
 
+void Player::setMonoAudio(bool mono)
+{
+    if (mono == m_audioOptions.mono)
+        return;
+    m_audioOptions.mono = mono;
+    m_engine->setAudioOptions(m_audioOptions);
+    changed.emit();
+}
+
+void Player::setGapless(bool gapless)
+{
+    if (gapless == m_audioOptions.gapless)
+        return;
+    m_audioOptions.gapless = gapless;
+    m_engine->setAudioOptions(m_audioOptions);
+    changed.emit();
+}
+
+void Player::setNormalizeVolume(bool normalize)
+{
+    if (normalize == m_audioOptions.normalizeVolume)
+        return;
+    m_audioOptions.normalizeVolume = normalize;
+    m_engine->setAudioOptions(m_audioOptions);
+    changed.emit();
+}
+
 void Player::setEqualizerBand(size_t band, double gain)
 {
     Equalizer candidate;

@@ -25,8 +25,9 @@ public:
     // El motivo del fallo, vacío si salió bien.
     using Answer = std::function<void(const cutefish::base::json::Value& result, const std::string& error)>;
 
-    // `cacheDirectory` es suyo.
-    Backend(std::string program, std::string cacheDirectory);
+    // `cacheDirectory` es suyo. `cookieFile` guarda la sesión de YouTube
+    // Music del usuario, si la hay.
+    Backend(std::string program, std::string cacheDirectory, std::string cookieFile = {});
     virtual ~Backend();
 
     Backend(const Backend&) = delete;
@@ -43,6 +44,7 @@ private:
 
     std::string m_program;
     std::string m_cacheDirectory;
+    std::string m_cookieFile;
     std::unique_ptr<cutefish::base::Process> m_process;
     std::string m_buffer;
     int m_lastId = 0;

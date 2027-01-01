@@ -22,8 +22,9 @@ enum class Section {
     Recent,
     // Canciones marcadas con «me gusta».
     Favourites,
-    // De YouTube: la búsqueda, las de la biblioteca y las que no necesitan internet.
+    // De YouTube: la búsqueda, lo de la cuenta, las guardadas y las descargadas.
     Online,
+    YouTubeAccount,
     Saved,
     Downloaded,
     Playlist,
@@ -57,6 +58,10 @@ public:
     SuggestingField* search() const { return m_search; }
     void setPlaylists(const std::vector<core::Playlist>& playlists);
     void setCurrent(const Destination& destination);
+    // Muestra u oculta la sección de YouTube Music.
+    void setOnlineVisible(bool visible);
+    // La biblioteca de la cuenta de YouTube Music, si hay sesión.
+    void setAccountVisible(bool visible);
 
     std::function<void(const Destination& destination)> onSelected;
     std::function<void(core::PlaylistId id, cutefish::ui::PointF windowPosition)> onPlaylistMenu;

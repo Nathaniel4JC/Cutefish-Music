@@ -47,7 +47,11 @@ public:
     bool shuffle() const { return m_shuffle; }
     Repeat repeat() const { return m_repeat; }
     int crossfadeSeconds() const { return m_crossfadeSeconds; }
+    const AudioOptions& audioOptions() const { return m_audioOptions; }
 
+    void setMonoAudio(bool mono);
+    void setGapless(bool gapless);
+    void setNormalizeVolume(bool normalize);
     void setEqualizerBand(size_t band, double gain);
     void setEqualizerGains(const std::array<double, Equalizer::kBands>& gains);
     void resetEqualizer();
@@ -99,6 +103,7 @@ private:
     int m_crossfadeSeconds = 0;
     double m_fadeGain = 1.0;
     double m_appliedVolume = -1.0;
+    AudioOptions m_audioOptions;
     Equalizer m_equalizer;
     bool m_shuffle = false;
     Repeat m_repeat = Repeat::Off;

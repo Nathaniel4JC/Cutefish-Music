@@ -7,6 +7,16 @@
 
 namespace core {
 
+// Las opciones de sonido que el usuario elige en Ajustes.
+struct AudioOptions
+{
+    bool gapless = true;
+    bool mono = false;
+    bool normalizeVolume = false;
+
+    bool operator==(const AudioOptions&) const = default;
+};
+
 // Lo que hace sonar una canción.
 class Engine
 {
@@ -19,6 +29,7 @@ public:
     virtual void seek(double seconds) = 0;
     virtual void setVolume(double volume) = 0; // de 0 a 1
     virtual void setEqualizer(const Equalizer& equalizer) { (void)equalizer; }
+    virtual void setAudioOptions(const AudioOptions& options) { (void)options; }
 
     std::function<void(double seconds)> onPosition;
     // La duración real, si la del archivo no era exacta.

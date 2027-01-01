@@ -32,12 +32,18 @@ output=$root/build/$package-$version.deb
 
 step "Comprobando lo necesario para compilar"
 missing=()
-for name in build-essential cmake ninja-build pkg-config python3 cutefish-toolkit \
-            libmpv-dev libtag-dev libsqlite3-dev; do
+for name in build-essential cmake ninja-build pkg-config python3 cutefish-toolkit libsqlite3-dev; do
     [[ $(dpkg-query -W -f='${db:Status-Status}' "$name" 2>/dev/null) == installed ]] || missing+=("$name")
 done
 ((${#missing[@]} == 0)) || fail "faltan paquetes. Instálalos con:
   sudo apt install ${missing[*]}"
+# Las bibliotecas de desarrollo se comprueban con pkg-config: pueden venir de
+# paquetes del sistema o de una carpeta propia indicada en PKG_CONFIG_PATH.
+for module in mpv taglib libcrypto libsecret-1; do
+    pkg-config --exists "$module" || missing+=("$module")
+done
+((${#missing[@]} == 0)) || fail "faltan bibliotecas de desarrollo (pkg-config): ${missing[*]}. Instálalas con:
+  sudo apt install libmpv-dev libtag-dev libssl-dev libsecret-1-dev"
 dart=$(command -v dart || true)
 [[ -n $dart ]] || dart=$HOME/.local/opt/dart-sdk/bin/dart
 [[ -x $dart ]] || fail "falta el SDK de Dart; el README explica cómo instalarlo"
@@ -69,15 +75,14 @@ cat > "$doc/copyright" <<END
 Music (cutefish-music)
 $homepage
 
+Copyright: 2026 Nathaniel4JC
 Basado en Apolo Cutefish, de Ing. Ricardo Escobedo, Software Escobedo.
 Copyright: 2026 Ing. Ricardo Escobedo, Software Escobedo
 Licencia: GPL-3.0
 
-Edición de Nathaniel4JC: interfaz en inglés, nombre Music, ecualizador de
-nueve bandas con presets propios, panel flotante más redondeado que se despliega
-al pasar el puntero y desenfoca el fondo, canciones con «me gusta», barra
-superior esmerilada, ecualizador con cristal esmerilado, página Favoritos y
-página Acerca de.
+Cutefish Music: reproductor nativo para Cutefish con biblioteca local y
+YouTube Music, Ajustes en panel esmerilado, actualizaciones, inicio de sesión
+en YouTube Music, ecualizador de nueve bandas, panel flotante y Favoritos.
 
 El servicio de YouTube es una adaptación a Dart de ytm-rs (hoy aeri), de
 grapedjuice y sus colaboradores, también GPL-3.0:
@@ -104,23 +109,18 @@ export SOURCE_DATE_EPOCH=$date
 cat > "$doc/changelog" <<END
 $package ($version) stable; urgency=medium
 
-  * Versión $version. El panel de reproducción flotante usa ahora el mismo
-    desenfoque y velo que los menús contextuales: sigma 4 y saturación 2, con
-    velo blanco esmerilado en claro y gris en oscuro. Interfaz en inglés por
-    defecto (CUTEFISH_MUSIC_LANG=es para
-    español), ecualizador de nueve bandas con presets y atajo Ctrl+Mayús+E,
-    fundido cruzado en Controles (desactivado o 1–5 segundos), buscador en la
-    barra lateral al estilo de Configuración, mini reproductor de la barra
-    superior con carátula y controles rediseñado, opción --version, barra lateral
-    a todo lo alto, panel de reproducción flotante que se recoge y despliega al
-    pasar el puntero, barra superior esmerilada al desplazar el contenido,
-    desenfoque tras el panel de reproducción y el ecualizador, presets propios
-    guardables desde el ecualizador, canciones con «me gusta» desde el panel, la
-    letra, el álbum y las filas (en un sitio uniforme), página Favoritos en la
-    barra lateral, panel centrado suavemente en la página de letra, botones de
-    cabecera del toolkit de Cutefish, página Acerca de actualizada, nota de que
-    Spotify no está previsto por ahora y documentación con capturas nuevas. Los
-    cambios están en: $homepage/releases
+  * Versión $version. Cutefish Music se presenta como aplicación propia:
+    panel de Ajustes esmerilado (audio mono, reproducción sin cortes,
+    normalizar el volumen, fundido cruzado con interruptor y deslizador de
+    1–5 s, reproductor de la barra superior, YouTube Music con inicio de
+    sesión en el navegador y Tu biblioteca, y actualizaciones desde GitHub
+    con modo de preguntar o automático), interfaz que sigue el idioma del
+    sistema, ecualizador de nueve bandas con presets propios, panel de
+    reproducción flotante que se despliega al pasar el puntero con el mismo
+    cristal que los menús, me gusta y Favoritos, letra sincronizada, búsqueda
+    en la barra lateral, mini reproductor de la barra superior, barra
+    superior esmerilada, opción --version y documentación con capturas.
+    Cambios: $homepage/releases
 
  -- $maintainer  $(LC_ALL=C date -R -u -d "@$date")
 END
@@ -151,16 +151,16 @@ Homepage: $homepage
 Description: Native music player for Cutefish with YouTube Music integration
  Music brings together the music on your computer and YouTube songs in one
  library, to listen with an internet connection or download for offline use.
- It displays synced lyrics, includes a nine-band equalizer (62 Hz to 16 kHz) with
- presets, saved custom presets and a Ctrl+Shift+E shortcut, a crossfade option
- (off or 1-5 seconds) under Controls, a sidebar search styled like Settings, a
- compact top-bar mini player with album art and controls, a more rounded floating
- playback panel that expands on hover and frosted glass behind it and the
- equalizer, likes for songs (from the playback panel, lyrics, album header and
- song rows) collected in a Favourites page, toolkit header buttons, a frosted top
- bar that blurs content scrolling beneath it, a --version option, and has
- playlists, albums, artists, a queue and multimedia keys. English interface by
- default; set CUTEFISH_MUSIC_LANG=es for Spanish.
+ A frosted Settings panel (click the app name in the menu bar or Ctrl+,) holds
+ Mono Audio, Gapless Playback, Normalize Volume, Crossfade (on/off and 1-5
+ seconds), the top-bar player switch, YouTube Music (on/off and browser sign-in
+ with your account library) and GitHub updates (ask first or install
+ automatically). It also displays synced lyrics, a nine-band equalizer (62 Hz to
+ 16 kHz) with saved presets, a sidebar search styled like Settings, a compact
+ top-bar mini player, a floating playback panel with the same glass as context
+ menus, likes collected in a Favourites page, header buttons, a frosted top bar,
+ a --version option, playlists, albums, artists, a queue and multimedia keys.
+ The interface follows the system language (English or Spanish).
 END
 (cd "$stage" && find usr -type f -print0 | sort -z | xargs -0 md5sum) > "$stage/DEBIAN/md5sums"
 chmod 644 "$stage/DEBIAN/"*

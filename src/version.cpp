@@ -5,8 +5,8 @@
 namespace version {
 
 // CMakeLists.txt lee de aquí la versión del proyecto.
-// Esta edición empieza en 0.0.1 y sube el último número en cada cambio.
-const char* const kVersion = "0.0.14";
+// Cutefish Music: la versión se cambia solo aquí.
+const char* const kVersion = "1.0.0";
 
 const char* const kName = "Music";
 const char* const kAuthor = "Nathaniel4JC";

@@ -5,11 +5,15 @@
 #include "core/backend.h"
 #include "core/onlinecovers.h"
 #include "core/player.h"
+#include "core/preferences.h"
+#include "core/updater.h"
+#include "core/youtubeauth.h"
 #include "version.h"
 #include "views/aboutdialog.h"
 #include "views/albumpage.h"
 #include "views/browserpage.h"
 #include "views/equalizerdialog.h"
+#include "views/settingsdialog.h"
 #include "views/lyricspage.h"
 #include "views/namedialog.h"
 #include "views/nowplaying.h"
@@ -223,6 +227,11 @@ public:
                                                                         Column::Artist, Column::Album},
                                                    std::vector<std::string> {i18n::tr("Canciones"), i18n::tr("Álbumes"), i18n::tr("Artistas"), i18n::tr("Playlists")}))
         , online(onlinePage->table())
+        , accountPage(pages->addChild<FilteredPage>(library, player,
+                                                    std::vector<Column> {Column::Number, Column::Title, Column::Duration,
+                                                                         Column::Artist, Column::Album},
+                                                    std::vector<std::string> {}))
+        , account(accountPage->table())
         , albums(pages->addChild<AlbumGrid>())
         , album(pages->addChild<AlbumDetail>(library, player,
                                              std::vector<Column> {Column::Number, Column::Title, Column::Duration}))
@@ -238,6 +247,9 @@ public:
         online->setName("online-songs");
         onlinePage->filters()->setName("online-filters");
         onlinePage->grid()->setName("online-cards");
+        account->setName("account-songs");
+        accountPage->grid()->setName("account-cards");
+        accountPage->setFiltersVisible(false);
         album->table()->setShowsTrackNumbers(true);
         collection->setName("collection");
         collection->table()->setName("collection-songs");
@@ -287,6 +299,8 @@ public:
     TrackTable* songs;
     FilteredPage* onlinePage;
     TrackTable* online;
+    FilteredPage* accountPage;
+    TrackTable* account;
     AlbumGrid* albums;
     AlbumDetail* album;
     AlbumDetail* collection;
@@ -309,6 +323,12 @@ public:
     };
     std::string onlineQuery;
     std::array<Results, 4> results;
+    // La biblioteca de la cuenta de YouTube Music.
+    bool accountRequested = false;
+    bool accountLoading = false;
+    std::string accountError;
+    std::vector<core::TrackId> accountTracks;
+    std::vector<core::Card> accountCards;
     int filter = 0;
     // Lo abierto sobre la página del destino: un artista, un álbum suyo…
     struct Place
@@ -376,6 +396,7 @@ public:
         case Section::Recent: return i18n::tr("Añadidas hace poco");
         case Section::Favourites: return i18n::tr("Favoritos");
         case Section::Online: return "YouTube";
+        case Section::YouTubeAccount: return i18n::tr("Tu biblioteca");
         case Section::Saved: return i18n::tr("Guardadas de YouTube");
         case Section::Downloaded: return i18n::tr("Descargadas");
         case Section::Playlist: break;
@@ -413,6 +434,25 @@ public:
         else
             onlinePage->showCards(cardItems(found.cards), text, keepPosition);
         showPage(onlinePage);
+        row->requestLayout();
+    }
+
+    void fillAccount(bool keepPosition)
+    {
+        row->navigation->setVisible(false);
+        row->title->setText(titleText());
+        row->summary->setText(accountLoading ? i18n::tr("Cargando…") : std::string());
+        accountPage->setFiltersVisible(false);
+        const std::string text = accountLoading ? i18n::tr("Cargando…")
+                : !accountError.empty()        ? accountError
+                : accountCards.empty() && accountTracks.empty()
+                        ? i18n::tr("No hay nada en tu biblioteca de YouTube Music")
+                        : std::string();
+        if (accountCards.empty())
+            accountPage->showTracks(accountTracks, text, keepPosition);
+        else
+            accountPage->showCards(cardItems(accountCards), text, keepPosition);
+        showPage(accountPage);
         row->requestLayout();
     }
 
@@ -464,6 +504,10 @@ public:
     {
         if (destination.section == Section::Online) {
             fillOnline(keepPosition);
+            return;
+        }
+        if (destination.section == Section::YouTubeAccount) {
+            fillAccount(keepPosition);
             return;
         }
         const core::Library& library = m_owner->m_library;
@@ -556,11 +600,15 @@ protected:
 };
 
 MainWindow::MainWindow(core::Library& library, core::Player& player, core::Backend& backend, core::OnlineCovers& covers,
-                       core::Downloads& downloads)
+                       core::Downloads& downloads, core::Preferences& preferences, core::Updater& updater,
+                       core::YouTubeAuth& youtubeAuth)
     : m_library(library)
     , m_player(player)
     , m_backend(backend)
     , m_covers(covers)
+    , m_preferences(preferences)
+    , m_updater(updater)
+    , m_youtubeAuth(youtubeAuth)
 {
     m_window.setTitle(version::kName);
     m_window.setMinimumSize({820, 520});
@@ -643,6 +691,10 @@ MainWindow::MainWindow(core::Library& library, core::Player& player, core::Backe
     m_root->onlinePage->grid()->onOpened = [this](size_t index) {
         openCard(core::Card(m_root->results[size_t(m_root->filter)].cards.at(index)));
     };
+    m_root->accountPage->grid()->onOpened = [this](size_t index) {
+        if (index < m_root->accountCards.size())
+            openCard(core::Card(m_root->accountCards.at(index)));
+    };
     m_root->artist->content()->onFilter = [this](int index) {
         m_root->places.back().filter = index;
         m_root->fillPlace(false);
@@ -695,6 +747,13 @@ MainWindow::~MainWindow()
 
 void MainWindow::open(const Destination& destination)
 {
+    // Con YouTube Music apagado, esas secciones no existen.
+    if (!m_youtubeEnabled && (destination.section == Section::Online || destination.section == Section::Saved
+                              || destination.section == Section::Downloaded
+                              || destination.section == Section::YouTubeAccount))
+        return;
+    if (destination.section == Section::YouTubeAccount && !m_youtubeAccount)
+        return;
     m_root->lyrics->close();
     m_root->places.clear();
     const bool sameDestination = destination == m_root->destination;
@@ -708,6 +767,8 @@ void MainWindow::open(const Destination& destination)
         m_root->sidebar->search()->setText(online ? m_root->onlineQuery : std::string());
     }
     m_root->fill();
+    if (destination.section == Section::YouTubeAccount && !m_root->accountRequested)
+        requestAccountLibrary();
     // Ya visible: sin música local estaba oculto.
     if (!sameDestination && destination.section == Section::Online)
         m_root->sidebar->search()->setFocus(FocusReason::Other);
@@ -740,6 +801,8 @@ void MainWindow::setSearch(const std::string& text)
 
 void MainWindow::searchOnline()
 {
+    if (!m_youtubeEnabled)
+        return;
     hideSuggestions();
     ++m_searchRequest;
     m_root->onlineQuery = m_root->sidebar->search()->text();
@@ -951,6 +1014,8 @@ void MainWindow::playArtistOf(core::TrackId id)
 
 void MainWindow::suggest()
 {
+    if (!m_youtubeEnabled)
+        return;
     const std::string typed = m_root->sidebar->search()->text();
     const int request = ++m_suggestRequest;
     using cutefish::base::json::Value;
@@ -1022,8 +1087,8 @@ void MainWindow::lyricsToggled()
 
 std::vector<TrackTable*> MainWindow::tables() const
 {
-    return {m_root->songs, m_root->online, m_root->album->table(), m_root->artists->table(), m_root->genres->table(),
-            m_root->collection->table(), m_root->artist->content()->table()};
+    return {m_root->songs, m_root->online, m_root->account, m_root->album->table(), m_root->artists->table(),
+            m_root->genres->table(), m_root->collection->table(), m_root->artist->content()->table()};
 }
 
 void MainWindow::libraryChanged()
@@ -1309,6 +1374,71 @@ void MainWindow::showAbout()
     m_about->show();
 }
 
+void MainWindow::showSettings()
+{
+    m_settings = std::make_unique<SettingsDialog>(&m_window, m_preferences, m_updater, m_youtubeAuth);
+    m_settings->show();
+}
+
+void MainWindow::toggleSettings()
+{
+    if (m_settings && m_settings->isOpen())
+        m_settings->close();
+    else
+        showSettings();
+}
+
+void MainWindow::setYouTubeAccount(bool signedIn)
+{
+    if (signedIn == m_youtubeAccount)
+        return;
+    m_youtubeAccount = signedIn;
+    m_root->sidebar->setAccountVisible(signedIn);
+    // Sin sesión, su biblioteca ya no está; y al entrar se vuelve a pedir.
+    m_root->accountRequested = false;
+    m_root->accountCards.clear();
+    m_root->accountTracks.clear();
+    if (!signedIn && m_root->destination.section == Section::YouTubeAccount)
+        open({Section::Online});
+}
+
+void MainWindow::requestAccountLibrary()
+{
+    Root* root = m_root;
+    root->accountRequested = true;
+    root->accountLoading = true;
+    root->accountError.clear();
+    root->fillAccount(false);
+    using cutefish::base::json::Value;
+    std::weak_ptr<char> alive = m_alive;
+    m_backend.call("library", Value::object(),
+                   [this, alive, root](const Value& result, const std::string& error) {
+                       if (alive.expired())
+                           return;
+                       root->accountLoading = false;
+                       root->accountError = error;
+                       root->accountCards = core::readCards(result["cards"]);
+                       root->accountTracks = core::addOnlineTracks(m_library, result["tracks"]);
+                       m_covers.request(root->accountTracks);
+                       if (root->destination.section == Section::YouTubeAccount && root->places.empty()) {
+                           root->fillAccount(false);
+                           requestCovers();
+                       }
+                   });
+}
+
+void MainWindow::setYouTubeEnabled(bool enabled)
+{
+    if (enabled == m_youtubeEnabled)
+        return;
+    m_youtubeEnabled = enabled;
+    m_root->sidebar->setOnlineVisible(enabled);
+    const Section section = m_root->destination.section;
+    if (!enabled && (section == Section::Online || section == Section::Saved
+                     || section == Section::Downloaded || section == Section::YouTubeAccount))
+        open({Section::Songs});
+}
+
 void MainWindow::showEqualizer()
 {
     m_equalizer = std::make_unique<EqualizerDialog>(
@@ -1346,6 +1476,13 @@ void MainWindow::buildMenu()
     m_menu = std::make_unique<Menu>();
     Menu* application = m_menu->addSubmenu(version::kName);
     application->setRole(MenuRole::Application);
+    // Pulsar el nombre de la aplicación abre Ajustes en vez de un menú.
+    application->onAboutToShow = [this, application] {
+        showSettings();
+        Application::instance()->loop().post([application] { application->close(); });
+    };
+    application->setItemKeyEquivalent(application->addItem(i18n::tr("Ajustes…"), [this] { showSettings(); }), ",",
+                                      ControlModifier);
     application->addItem(std::string(i18n::tr("Acerca de ")) + version::kName, [this] { showAbout(); });
     application->addSeparator();
     application->setItemKeyEquivalent(application->addItem(i18n::tr("Salir"), [] { Application::instance()->quit(); }), "q",
@@ -1380,11 +1517,21 @@ void MainWindow::buildMenu()
         const std::string label = seconds == 0
                 ? i18n::tr("Desactivado")
                 : std::to_string(seconds) + " " + (seconds == 1 ? i18n::tr("segundo") : i18n::tr("segundos"));
-        crossfadeItems[size_t(seconds)] = crossfade->addItem(label, [this, seconds] { m_player.setCrossfadeSeconds(seconds); });
+        crossfadeItems[size_t(seconds)] = crossfade->addItem(label, [this, seconds] {
+            if (seconds == 0) {
+                m_preferences.setCrossfade(false);
+            } else {
+                m_preferences.setCrossfadeSeconds(seconds);
+                m_preferences.setCrossfade(true);
+            }
+            // La sesión también lo lleva al reproductor al guardar; aquí se
+            // aplica en el momento, sin ella.
+            m_player.setCrossfadeSeconds(m_preferences.effectiveCrossfadeSeconds());
+        });
     }
     crossfade->onAboutToShow = [this, crossfade, crossfadeItems] {
         for (int seconds = 0; seconds <= 5; ++seconds)
-            crossfade->setItemChecked(crossfadeItems[size_t(seconds)], seconds == m_player.crossfadeSeconds());
+            crossfade->setItemChecked(crossfadeItems[size_t(seconds)], seconds == m_preferences.effectiveCrossfadeSeconds());
     };
     controls->onAboutToShow = [this, controls, shuffle, notify] {
         controls->setItemChecked(shuffle, m_player.shuffle());
@@ -1422,6 +1569,7 @@ void MainWindow::addShortcuts()
     });
     m_window.addShortcut(ControlModifier, key::letter('l'), [this] { toggleLyrics(); });
     m_window.addShortcut(ControlModifier | ShiftModifier, key::letter('e'), [this] { toggleEqualizer(); });
+    m_window.addShortcut(ControlModifier, key::letter(','), [this] { toggleSettings(); });
     m_window.addShortcut(NoModifier, key::Space, [this] { m_player.togglePlaying(); });
     m_window.addShortcut(ControlModifier, key::Right, [this] { m_player.next(); });
     m_window.addShortcut(ControlModifier, key::Left, [this] { m_player.previous(); });

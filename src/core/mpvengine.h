@@ -27,8 +27,10 @@ public:
     void seek(double seconds) override;
     void setVolume(double volume) override;
     void setEqualizer(const Equalizer& equalizer) override;
+    void setAudioOptions(const AudioOptions& options) override;
 
 private:
+    void applyFilters();
     void open(double start);
     void seekNow(double seconds);
     void drainEvents();
@@ -36,6 +38,8 @@ private:
 
     mpv_handle* m_mpv = nullptr;
     std::string m_path;
+    Equalizer m_equalizer;
+    AudioOptions m_audioOptions;
     // La entrada pedida: los eventos de las anteriores no cuentan.
     int64_t m_entry = -1;
     bool m_current = false;

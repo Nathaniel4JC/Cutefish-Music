@@ -13,9 +13,10 @@ using namespace cutefish::base;
 
 namespace core {
 
-Backend::Backend(std::string program, std::string cacheDirectory)
+Backend::Backend(std::string program, std::string cacheDirectory, std::string cookieFile)
     : m_program(std::move(program))
     , m_cacheDirectory(std::move(cacheDirectory))
+    , m_cookieFile(std::move(cookieFile))
 {
 }
 
@@ -35,7 +36,10 @@ bool Backend::start()
     m_process->setStandardErrorForwarded(true);
     m_process->onStandardOutput = [this](std::string_view text) { read(text); };
     m_process->onFinished = [this](int, bool) { failPending(i18n::tr("El servicio de YouTube se detuvo")); };
-    return m_process->start(m_program, {m_cacheDirectory});
+    std::vector<std::string> arguments = {m_cacheDirectory};
+    if (!m_cookieFile.empty())
+        arguments.push_back(m_cookieFile);
+    return m_process->start(m_program, arguments);
 }
 
 void Backend::call(const std::string& method, json::Value params, Answer answer)

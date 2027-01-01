@@ -12,8 +12,10 @@ import 'package:cutefish_music_backend/service.dart';
 
 Future<void> main(List<String> arguments) async {
   initI18n();
-  final service =
-      Service(cacheDirectory: arguments.isEmpty ? null : arguments.first);
+  final service = Service(
+    cacheDirectory: arguments.isEmpty ? null : arguments.first,
+    cookieFile: arguments.length < 2 ? null : arguments[1],
+  );
   final lines =
       stdin.transform(utf8.decoder).transform(const LineSplitter());
   await for (final line in lines) {

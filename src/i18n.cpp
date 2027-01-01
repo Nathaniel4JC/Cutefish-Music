@@ -193,6 +193,56 @@ const Catalog& english()
         {"Álbum", "Album"},
         {"Álbum desconocido", "Unknown Album"},
         {"Álbumes", "Albums"},
+        {"Reproducción", "Playback"},
+        {"Audio mono", "Mono Audio"},
+        {"Reproducción sin cortes", "Gapless Playback"},
+        {"Normalizar el volumen", "Normalize Volume"},
+        {"Barra superior", "Top Bar"},
+        {"Mostrar el reproductor en la barra superior", "Show the Menubar Player"},
+        {"YouTube Music", "YouTube Music"},
+        {"Activar YouTube Music", "Enable YouTube Music"},
+        {"Cuando haya una versión nueva:", "When an update is available:"},
+        {"Preguntar antes de instalar", "Ask before downloading and installing"},
+        {"Instalar automáticamente", "Download and install automatically"},
+        {"Buscar actualizaciones", "Check for Updates"},
+        {"Descargar e instalar", "Download and Install"},
+        {"Comprobando la sesión de YouTube Music…", "Checking your YouTube Music session…"},
+        {"Sin sesión en YouTube Music", "Not signed in to YouTube Music"},
+        {"Iniciar sesión…", "Sign In…"},
+        {"Inicia sesión en el navegador que se abrió", "Sign in with the browser window that just opened"},
+        {"Comprobando la sesión…", "Checking your session…"},
+        {"Sesión iniciada en YouTube Music", "Signed in to YouTube Music"},
+        {"Cerrar sesión", "Sign Out"},
+        {"Reintentar", "Try Again"},
+        {"Versión actual: ", "Current version: "},
+        {"Buscando actualizaciones…", "Checking for updates…"},
+        {"Tienes la última versión (", "You have the latest version ("},
+        {"Hay una versión nueva: ", "A new version is available: "},
+        {"Descargando la versión ", "Downloading version "},
+        {"Instalando la versión ", "Installing version "},
+        {" instalada. Reinicia ", " installed. Restart "},
+        {" para usarla.", " to use it."},
+        {"Ajustes", "Settings"},
+        {"Ajustes…", "Settings…"},
+        {"No se pudo comprobar si hay actualizaciones", "Could not check for updates"},
+        {"GitHub devolvió una respuesta que no se entiende", "GitHub returned a response that could not be understood"},
+        {"La última versión no tiene número", "The latest release has no version number"},
+        {"La última versión no trae un paquete para esta arquitectura", "The latest release has no package for this architecture"},
+        {"No se pudo descargar la actualización", "Could not download the update"},
+        {"No se pudo instalar la actualización", "Could not install the update"},
+        {"No se encontró curl para comprobar las actualizaciones", "curl was not found to check for updates"},
+        {"No se pudo pedir permiso para instalar la actualización", "Could not ask for permission to install the update"},
+        {"No se encontró la sesión del navegador", "The browser session was not found"},
+        {"YouTube no aceptó la sesión del navegador", "YouTube did not accept the browser session"},
+        {"Actualización disponible", "Update Available"},
+        {"Ya está publicada la versión ", "Version "},
+        {". Instálala desde Ajustes → Actualizaciones.", " is now available. Install it from Settings → Updates."},
+        {"Actualización instalada", "Update Installed"},
+        {"Reinicia ", "Restart "},
+        {" para usar la versión ", " to use version "},
+        {"Tu biblioteca", "Your Library"},
+        {"No hay nada en tu biblioteca de YouTube Music", "There is nothing in your YouTube Music library"},
+        {"Actualizaciones", "Updates"},
     };
     return catalog;
 }
@@ -211,16 +261,21 @@ const char* env(const char* name)
 
 void init()
 {
-    // CUTEFISH_MUSIC_LANG wins (APOLO_LANG is still accepted); otherwise English
-    // is the default. Set CUTEFISH_MUSIC_LANG=es for the original Spanish interface.
+    // CUTEFISH_MUSIC_LANG wins (APOLO_LANG is still accepted). Si no, se sigue
+    // el idioma del sistema: el que Cutefish mantiene en LC_ALL, LC_MESSAGES o
+    // LANG. Los idiomas sin traducción propia se quedan en inglés.
     const char* chosen = env("CUTEFISH_MUSIC_LANG");
-    if (!chosen)
+    if (!chosen || !*chosen)
         chosen = env("APOLO_LANG");
-    if (chosen) {
-        setLanguage(chosen);
-        return;
-    }
+    if (!chosen || !*chosen)
+        chosen = env("LC_ALL");
+    if (!chosen || !*chosen)
+        chosen = env("LC_MESSAGES");
+    if (!chosen || !*chosen)
+        chosen = env("LANG");
     g_language = Language::English;
+    if (chosen && *chosen)
+        setLanguage(chosen);
 }
 
 bool setLanguage(const char* code)

@@ -19,11 +19,15 @@ find_package(SQLite3 REQUIRED)
 find_package(Threads REQUIRED)
 pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
 pkg_check_modules(TAGLIB REQUIRED IMPORTED_TARGET taglib>=2.0)
+# Para leer las cookies cifradas de los navegadores al iniciar sesión en YouTube.
+pkg_check_modules(CRYPTO REQUIRED IMPORTED_TARGET libcrypto)
+pkg_check_modules(SECRET REQUIRED IMPORTED_TARGET libsecret-1)
 
 # Modelos y lógica de reproducción. No depende de la interfaz.
 add_library(cutefish-music-core STATIC
     src/i18n.cpp
     src/core/backend.cpp
+    src/core/browsercookies.cpp
     src/core/catalog.cpp
     src/core/downloads.cpp
     src/core/equalizer.cpp
@@ -37,14 +41,17 @@ add_library(cutefish-music-core STATIC
     src/core/notifier.cpp
     src/core/onlinecovers.cpp
     src/core/player.cpp
+    src/core/preferences.cpp
     src/core/streamingengine.cpp
     src/core/tagreader.cpp
+    src/core/updater.cpp
+    src/core/youtubeauth.cpp
     src/version.cpp
 )
 target_include_directories(cutefish-music-core PUBLIC src)
 target_link_libraries(cutefish-music-core
     PUBLIC Cutefish::ToolkitBase
-    PRIVATE PkgConfig::MPV PkgConfig::TAGLIB SQLite::SQLite3 Threads::Threads)
+    PRIVATE PkgConfig::MPV PkgConfig::TAGLIB PkgConfig::CRYPTO PkgConfig::SECRET SQLite::SQLite3 Threads::Threads)
 target_compile_options(cutefish-music-core PRIVATE -Wall -Wextra)
 
 add_library(cutefish-music-ui STATIC
@@ -59,6 +66,7 @@ add_library(cutefish-music-ui STATIC
     src/views/namedialog.cpp
     src/views/nowplaying.cpp
     src/views/onlinepages.cpp
+    src/views/settingsdialog.cpp
     src/views/playerbar.cpp
     src/views/sidebar.cpp
     src/views/suggestionlist.cpp
@@ -105,7 +113,7 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/cutefish-music.desktop DESTINATION ${C
 
 if(BUILD_TESTING)
     add_test(NAME version COMMAND cutefish-music --version)
-    set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "Music 0\\.0\\.14")
+    set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "Music 1\\.0\\.0")
 
     add_executable(cutefish-music-uitest tests/uitest.cpp tests/samplelibrary.cpp tests/simulatedengine.cpp)
     target_link_libraries(cutefish-music-uitest PRIVATE cutefish-music-ui)
@@ -120,4 +128,5 @@ if(BUILD_TESTING)
     add_test(NAME sonido COMMAND cutefish-music-coretest sonido)
     add_test(NAME youtube COMMAND cutefish-music-coretest youtube)
     add_test(NAME ecualizador COMMAND cutefish-music-coretest ecualizador)
+    add_test(NAME ajustes COMMAND cutefish-music-coretest ajustes)
 endif()

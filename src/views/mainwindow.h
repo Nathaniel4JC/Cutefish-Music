@@ -23,6 +23,9 @@ namespace core {
 class Backend;
 class OnlineCovers;
 class Player;
+class Preferences;
+class Updater;
+class YouTubeAuth;
 }
 
 namespace views {
@@ -31,13 +34,15 @@ class AboutDialog;
 class EqualizerDialog;
 class NameDialog;
 class PlayerMenu;
+class SettingsDialog;
 class TrackTable;
 
 class MainWindow
 {
 public:
     MainWindow(core::Library& library, core::Player& player, core::Backend& backend, core::OnlineCovers& covers,
-               core::Downloads& downloads);
+               core::Downloads& downloads, core::Preferences& preferences, core::Updater& updater,
+               core::YouTubeAuth& youtubeAuth);
     ~MainWindow();
 
     cutefish::ui::Window& window() { return m_window; }
@@ -52,6 +57,13 @@ public:
     void showAbout();
     void showEqualizer();
     void toggleEqualizer();
+    // El panel de Ajustes, que también abre el nombre de la aplicación.
+    void showSettings();
+    void toggleSettings();
+    // Enciende o apaga YouTube Music en la interfaz.
+    void setYouTubeEnabled(bool enabled);
+    // Muestra u oculta «Tu biblioteca» de YouTube según haya sesión.
+    void setYouTubeAccount(bool signedIn);
     // Trae la ventana al frente con la letra abierta.
     void showLyrics();
 
@@ -73,6 +85,8 @@ private:
     void requestResults();
     // Las carátulas de las tarjetas a la vista.
     void requestCovers();
+    // La biblioteca de la cuenta de YouTube Music, del servicio.
+    void requestAccountLibrary();
     // Pide lo que muestra la página abierta con openCard.
     void loadPlace();
     void placeLoaded(int place, const cutefish::base::json::Value& result, const std::string& error);
@@ -128,6 +142,9 @@ private:
     core::Player& m_player;
     core::Backend& m_backend;
     core::OnlineCovers& m_covers;
+    core::Preferences& m_preferences;
+    core::Updater& m_updater;
+    core::YouTubeAuth& m_youtubeAuth;
     cutefish::ui::Window m_window;
     std::unique_ptr<cutefish::ui::Menu> m_menu;
     std::unique_ptr<cutefish::ui::Menu> m_contextMenu;
@@ -137,12 +154,16 @@ private:
     std::unique_ptr<NameDialog> m_nameDialog;
     std::unique_ptr<AboutDialog> m_about;
     std::unique_ptr<EqualizerDialog> m_equalizer;
+    std::unique_ptr<SettingsDialog> m_settings;
     std::unique_ptr<cutefish::ui::Toast> m_toast;
     Root* m_root;
     // Espera a que se deje de escribir.
     cutefish::base::Timer m_suggestDelay;
     // Junta las carátulas que llegan seguidas.
     cutefish::base::Timer m_coverDelay;
+    // YouTube Music encendido en Ajustes, y si hay sesión iniciada.
+    bool m_youtubeEnabled = true;
+    bool m_youtubeAccount = false;
     // Las respuestas a búsquedas anteriores no cuentan.
     int m_searchRequest = 0;
     int m_suggestRequest = 0;

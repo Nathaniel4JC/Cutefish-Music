@@ -177,7 +177,9 @@ class InnerTubeDao {
         return await _callOnce(
           endpoint,
           body,
-          auth: auth && isSignedIn,
+          // Con sesión, todas las peticiones van firmadas: así llegan
+          // también las listas privadas y la biblioteca de la cuenta.
+          auth: auth || isSignedIn,
           fresh: fresh,
           overrideHl: overrideHl,
         );

@@ -1,6 +1,6 @@
 // Prueba la biblioteca y el sonido con archivos de verdad, creados aquí:
 // tonos cortos en WAV con sus etiquetas. mpv reproduce sin tarjeta de sonido.
-//   cutefish-music-coretest biblioteca|guardadas|abrir|letra|sonido|youtube|ecualizador
+//   cutefish-music-coretest biblioteca|guardadas|abrir|letra|sonido|youtube|ecualizador|ajustes
 //   cutefish-music-coretest internet build/cutefish-music-backend
 #include "core/backend.h"
 #include "core/catalog.h"
@@ -13,12 +13,16 @@
 #include "core/mpvengine.h"
 #include "core/onlinecovers.h"
 #include "core/player.h"
+#include "core/preferences.h"
 #include "core/streamingengine.h"
 #include "core/tagreader.h"
+#include "core/updater.h"
+#include "core/youtubeauth.h"
 #include "i18n.h"
 
 #include "base/event_loop.h"
 #include "base/file.h"
+#include "base/settings.h"
 
 #include <taglib/fileref.h>
 #include <taglib/tpropertymap.h>
@@ -931,6 +935,81 @@ static void testEqualizer()
           "y restablecer tampoco");
 }
 
+
+void testSettings()
+{
+    // Comparar versiones: la de GitHub puede venir con «v» delante.
+    check(core::compareVersions("1.0.0", "0.0.14") > 0, "1.0.0 es más nueva que 0.0.14");
+    check(core::compareVersions("1.0.0", "1.0.0") == 0, "la misma versión es igual");
+    check(core::compareVersions("1.0.0", "1.0.1") < 0, "una versión menor es más vieja");
+    check(core::compareVersions("1.2", "1.2.0") == 0, "los ceros que faltan no cuentan");
+
+    // Las preferencias se guardan al momento y se vuelven a leer igual.
+    cutefish::base::file::TemporaryDirectory temporary(fs::temp_directory_path().string(), "cutefish-music-");
+    const fs::path base = temporary.path();
+    const fs::path file = base / "ajustes.ini";
+    {
+        cutefish::base::Settings settings(file.string());
+        core::Preferences preferences(settings);
+        check(!preferences.monoAudio() && preferences.gapless() && !preferences.normalizeVolume()
+                      && !preferences.crossfade() && preferences.menubarPlayer() && preferences.youtubeMusic()
+                      && preferences.updatePolicy() == core::UpdatePolicy::Ask,
+              "las preferencias empiezan con valores de fábrica");
+        preferences.setMonoAudio(true);
+        preferences.setGapless(false);
+        preferences.setNormalizeVolume(true);
+        preferences.setCrossfadeSeconds(4);
+        check(!preferences.crossfade() && preferences.effectiveCrossfadeSeconds() == 0,
+              "los segundos del fundido se recuerdan aunque esté apagado");
+        preferences.setCrossfade(true);
+        check(preferences.effectiveCrossfadeSeconds() == 4, "encender el fundido aplica los segundos guardados");
+        preferences.setCrossfade(false);
+        preferences.setCrossfadeSeconds(2);
+        preferences.setCrossfade(true);
+        preferences.setMenubarPlayer(false);
+        preferences.setYouTubeMusic(false);
+        preferences.setUpdatePolicy(core::UpdatePolicy::Automatic);
+        settings.sync();
+    }
+    {
+        cutefish::base::Settings settings(file.string());
+        core::Preferences preferences(settings);
+        check(preferences.monoAudio() && !preferences.gapless() && preferences.normalizeVolume(),
+              "audio mono, sin cortes y normalizado se recuerdan");
+        check(preferences.crossfade() && preferences.effectiveCrossfadeSeconds() == 2,
+              "el fundido cruzado y sus 2 segundos se recuerdan");
+        check(!preferences.menubarPlayer() && !preferences.youtubeMusic(), "la barra y YouTube se recuerdan");
+        check(preferences.updatePolicy() == core::UpdatePolicy::Automatic, "la política de actualizaciones se recuerda");
+    }
+    // Lo guardado por la versión anterior (player/crossfade = segundos) se respeta.
+    {
+        const fs::path legacy = base / "viejo.ini";
+        {
+            cutefish::base::Settings settings(legacy.string());
+            settings.setValue("player/crossfade", 3);
+            settings.sync();
+        }
+        cutefish::base::Settings settings(legacy.string());
+        core::Preferences preferences(settings);
+        check(preferences.crossfade() && preferences.effectiveCrossfadeSeconds() == 3,
+              "un fundido de 3 segundos de antes sigue encendido");
+    }
+    // El reproductor guarda las opciones de sonido y avisa del cambio.
+    {
+        cutefish::base::EventLoop loop;
+        core::LocalLibrary library((base / "biblioteca.db").string(), (base / "caratulas").string());
+        core::Player player(library, std::make_unique<core::MpvEngine>(true));
+        int changes = 0;
+        const auto subscription = player.changed.connect([&] { ++changes; });
+        player.setMonoAudio(true);
+        player.setGapless(false);
+        player.setNormalizeVolume(true);
+        check(player.audioOptions().mono && !player.audioOptions().gapless && player.audioOptions().normalizeVolume
+                      && changes == 3,
+              "el reproductor guarda las opciones de sonido y avisa");
+    }
+}
+
 int main(int argc, char** argv)
 {
     const std::string part = argc > 1 ? argv[1] : "";
@@ -948,6 +1027,8 @@ int main(int argc, char** argv)
         testLyrics();
     if (part.empty() || part == "ecualizador")
         testEqualizer();
+    if (part.empty() || part == "ajustes")
+        testSettings();
     if (part == "internet" && argc > 2)
         testInternet(argv[2]);
     std::printf(failures ? "%d fallos\n" : "todo bien\n", failures);

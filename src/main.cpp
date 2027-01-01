@@ -9,7 +9,10 @@
 #include "core/notifier.h"
 #include "core/onlinecovers.h"
 #include "core/player.h"
+#include "core/preferences.h"
+#include "core/updater.h"
 #include "core/streamingengine.h"
+#include "core/youtubeauth.h"
 #include "views/glyphs.h"
 #include "views/mainwindow.h"
 #include "views/nowplaying.h"
@@ -68,7 +71,8 @@ public:
     Session(ui::Application& app, core::Instance& instance)
         : m_app(app)
         , m_library(base::paths::dataHome() + "/cutefish-music/biblioteca.db", base::paths::cacheHome() + "/cutefish-music/caratulas")
-        , m_backend(backendProgram(), base::paths::cacheHome() + "/cutefish-music/youtube")
+        , m_backend(backendProgram(), base::paths::cacheHome() + "/cutefish-music/youtube",
+                    base::paths::cutefishConfig("cutefish-music") + "/youtube-cookies.txt")
         , m_covers(m_library, m_backend, base::paths::cacheHome() + "/cutefish-music/youtube/caratulas")
         , m_downloads(m_library, m_backend, base::paths::dataHome() + "/cutefish-music/descargas")
         , m_player(m_library, std::make_unique<core::StreamingEngine>(std::make_unique<core::MpvEngine>(), m_backend))
@@ -76,14 +80,17 @@ public:
         , m_settings(base::paths::cutefishConfig("cutefish-music"))
         , m_mpris(app.sessionBus(), m_player)
         , m_notifier(app.sessionBus(), m_player)
+        , m_preferences(m_settings)
+        , m_updater(version::kVersion)
+        , m_auth(m_backend)
     {
         m_player.setVolume(m_settings.doubleValue("player/volume", m_player.volume()));
         m_player.setEqualizerGains(core::Equalizer::deserialize(m_settings.stringValue("equalizer/bands")).gains());
         m_customPresets = core::Equalizer::decodeCustomPresets(m_settings.stringListValue("equalizer/presets"));
         m_player.setShuffle(m_settings.boolValue("player/shuffle"));
         m_player.setRepeat(core::Repeat(std::clamp<int64_t>(m_settings.intValue("player/repeat"), 0, 2)));
-        m_player.setCrossfadeSeconds(int(std::clamp<int64_t>(m_settings.intValue("player/crossfade", 0), 0, 5)));
         m_notifier.setEnabled(m_settings.boolValue("player/notifications", true));
+        applyPreferences();
 
         instance.onOpen = [this](const std::vector<std::string>& files, const std::string& token) {
             showWindow(token);
@@ -94,10 +101,13 @@ public:
         m_mpris.onOpen = [this](const std::string& uri) { m_opener.open(core::localFiles({uri})); };
         m_notifier.isWatching = [this] { return m_window && m_window->window().isActive(); };
         m_notifier.onActivated = [this](const std::string& token) { showWindow(token); };
-        if (ui::StatusItem::isSupported()) {
-            m_item = std::make_unique<views::NowPlayingItem>(m_player);
-            m_item->onOpenApplication = [this] { showWindow(); };
-        }
+        updateMenubarItem();
+        m_preferencesChanged = m_preferences.changed.connect([this] { applyPreferences(); });
+        m_updaterChanged = m_updater.changed.connect([this] { updaterChanged(); });
+        m_authChanged = m_auth.changed.connect([this] {
+            if (m_window)
+                m_window->setYouTubeAccount(m_auth.isSignedIn());
+        });
         // Se guarda al rato de cambiar, por si la aplicación no llega a
         // cerrarse bien; la espera junta los pasos de arrastrar el volumen.
         m_saving.setSingleShot(true);
@@ -120,6 +130,16 @@ public:
         m_library.rescan(false);
         m_covers.refresh();
         m_downloads.start();
+        if (m_preferences.youtubeMusic())
+            m_auth.refreshStatus();
+        // Al rato de arrancar se mira si hay una versión nueva.
+        m_updateCheck.setSingleShot(true);
+        m_updateCheck.setInterval(std::chrono::seconds(4));
+        m_updateCheck.onTimeout = [this] {
+            if (!m_updater.isBusy() && m_updater.state() == core::Updater::State::Idle)
+                m_updater.check();
+        };
+        m_updateCheck.start();
     }
 
     void remember()
@@ -129,12 +149,58 @@ public:
         m_settings.setValue("equalizer/presets", core::Equalizer::encodeCustomPresets(m_customPresets));
         m_settings.setValue("player/shuffle", m_player.shuffle());
         m_settings.setValue("player/repeat", int(m_player.repeat()));
-        m_settings.setValue("player/crossfade", m_player.crossfadeSeconds());
         m_settings.setValue("player/notifications", m_notifier.isEnabled());
         m_settings.sync();
     }
 
 private:
+    // Lleva las preferencias al reproductor, a la barra superior y a la
+    // ventana, y las guarda.
+    void applyPreferences()
+    {
+        m_player.setMonoAudio(m_preferences.monoAudio());
+        m_player.setGapless(m_preferences.gapless());
+        m_player.setNormalizeVolume(m_preferences.normalizeVolume());
+        m_player.setCrossfadeSeconds(m_preferences.effectiveCrossfadeSeconds());
+        updateMenubarItem();
+        if (m_window)
+            m_window->setYouTubeEnabled(m_preferences.youtubeMusic());
+        m_window->setYouTubeAccount(m_auth.isSignedIn());
+        m_settings.sync();
+    }
+
+    // El reproductor de la barra superior, si está encendido en Ajustes.
+    void updateMenubarItem()
+    {
+        const bool wanted = ui::StatusItem::isSupported() && m_preferences.menubarPlayer();
+        if (!wanted) {
+            m_item.reset();
+            return;
+        }
+        if (m_item)
+            return;
+        m_item = std::make_unique<views::NowPlayingItem>(m_player);
+        m_item->onOpenApplication = [this] { showWindow(); };
+    }
+
+    void updaterChanged()
+    {
+        using State = core::Updater::State;
+        if (m_updater.state() == State::Available) {
+            if (m_preferences.updatePolicy() == core::UpdatePolicy::Automatic) {
+                m_updater.install();
+            } else {
+                m_notifier.notify(i18n::tr("Actualización disponible"),
+                                  std::string(i18n::tr("Ya está publicada la versión ")) + m_updater.latestVersion()
+                                          + i18n::tr(". Instálala desde Ajustes → Actualizaciones."));
+            }
+        } else if (m_updater.state() == State::Installed) {
+            m_notifier.notify(i18n::tr("Actualización instalada"),
+                              std::string(i18n::tr("Reinicia ")) + version::kName + i18n::tr(" para usar la versión ")
+                                      + m_updater.latestVersion() + ".");
+        }
+    }
+
     void showWindow(const std::string& token = {})
     {
         m_closing = false;
@@ -142,7 +208,10 @@ private:
             m_window->window().activate(token);
             return;
         }
-        m_window = std::make_unique<views::MainWindow>(m_library, m_player, m_backend, m_covers, m_downloads);
+        m_window = std::make_unique<views::MainWindow>(m_library, m_player, m_backend, m_covers, m_downloads,
+                                                       m_preferences, m_updater, m_auth);
+        m_window->setYouTubeEnabled(m_preferences.youtubeMusic());
+        m_window->setYouTubeAccount(m_auth.isSignedIn());
         m_window->notifies = [this] { return m_notifier.isEnabled(); };
         m_window->onNotifies = [this](bool notifies) {
             m_notifier.setEnabled(notifies);
@@ -195,14 +264,21 @@ private:
     base::Settings m_settings;
     core::Mpris m_mpris;
     core::Notifier m_notifier;
+    core::Preferences m_preferences;
+    core::Updater m_updater;
+    core::YouTubeAuth m_auth;
     std::unique_ptr<views::MainWindow> m_window;
     std::unique_ptr<views::NowPlayingItem> m_item;
     // Donde se quedó la ventana cerrada.
     std::optional<views::Destination> m_destination;
     bool m_closing = false;
     base::Timer m_saving;
+    base::Timer m_updateCheck;
     base::Subscription m_changed;
     base::Subscription m_equalizerChanged;
+    base::Subscription m_preferencesChanged;
+    base::Subscription m_updaterChanged;
+    base::Subscription m_authChanged;
 };
 
 int main(int argc, char** argv)

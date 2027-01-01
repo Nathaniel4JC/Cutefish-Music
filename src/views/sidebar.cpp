@@ -97,9 +97,34 @@ public:
         m_local = m_rows.size();
         addRow("online", i18n::tr("Buscar"), {Section::Online});
         m_rows.back().view->setName("online");
+        addRow("library", i18n::tr("Tu biblioteca"), {Section::YouTubeAccount});
+        m_rows.back().view->setName("youtube-account");
+        m_rows.back().view->setVisible(false);
+        m_accountIndex = m_rows.size() - 1;
         addRow("cloud", i18n::tr("Guardadas"), {Section::Saved});
         addRow("downloaded", i18n::tr("Descargadas"), {Section::Downloaded});
         m_fixed = m_rows.size();
+    }
+
+    void setOnlineVisible(bool visible)
+    {
+        if (visible == m_onlineVisible)
+            return;
+        m_onlineVisible = visible;
+        m_onlineTitle->setVisible(visible);
+        for (size_t i = m_local; i < m_fixed; ++i)
+            m_rows[i].view->setVisible(visible && (i != m_accountIndex || m_accountVisible));
+        requestLayout();
+    }
+
+    void setAccountVisible(bool visible)
+    {
+        if (visible == m_accountVisible)
+            return;
+        m_accountVisible = visible;
+        if (m_accountIndex < m_rows.size())
+            m_rows[m_accountIndex].view->setVisible(visible && m_onlineVisible);
+        requestLayout();
     }
 
     void setPlaylists(const std::vector<core::Playlist>& playlists)
@@ -159,15 +184,20 @@ private:
         title(m_libraryTitle);
         const auto rows = [&](size_t first, size_t last) {
             for (size_t i = first; i < last; ++i) {
+                // Las filas ocultas (la cuenta sin sesión) no dejan hueco.
+                if (!m_rows[i].view->isVisible())
+                    continue;
                 if (apply)
                     m_rows[i].view->setGeometry({kInset, y, width - 2 * kInset, kRowHeight});
                 y += kRowHeight + kRowSpacing;
             }
         };
         rows(0, m_local);
-        y += 12;
-        title(m_onlineTitle);
-        rows(m_local, m_fixed);
+        if (m_onlineVisible) {
+            y += 12;
+            title(m_onlineTitle);
+            rows(m_local, m_fixed);
+        }
         y += 12;
         if (apply)
             m_add->setGeometry({width - kInset - 28, y + rounding::centeredStart(kTitleHeight, 24), 24, 24});
@@ -185,6 +215,9 @@ private:
     // Las filas de la biblioteca, y esas más las de YouTube.
     size_t m_local = 0;
     size_t m_fixed = 0;
+    size_t m_accountIndex = 0;
+    bool m_onlineVisible = true;
+    bool m_accountVisible = false;
 };
 
 SideBar::SideBar(double headerHeight)
@@ -205,6 +238,16 @@ void SideBar::setPlaylists(const std::vector<core::Playlist>& playlists)
 void SideBar::setCurrent(const Destination& destination)
 {
     m_content->setCurrent(destination);
+}
+
+void SideBar::setOnlineVisible(bool visible)
+{
+    m_content->setOnlineVisible(visible);
+}
+
+void SideBar::setAccountVisible(bool visible)
+{
+    m_content->setAccountVisible(visible);
 }
 
 void SideBar::layout()

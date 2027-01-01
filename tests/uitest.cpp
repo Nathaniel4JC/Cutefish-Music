@@ -7,6 +7,9 @@
 #include "core/locallibrary.h"
 #include "core/onlinecovers.h"
 #include "core/player.h"
+#include "core/preferences.h"
+#include "core/updater.h"
+#include "core/youtubeauth.h"
 #include "samplelibrary.h"
 #include "simulatedengine.h"
 #include "views/covergrid.h"
@@ -19,8 +22,11 @@
 
 #include "base/event_loop.h"
 #include "base/file.h"
+#include "base/settings.h"
 #include "ui/application.h"
 #include "ui/combo_box.h"
+#include "ui/slider.h"
+#include "ui/switch.h"
 #include "ui/header_button.h"
 #include "ui/keys.h"
 #include "ui/navigation_buttons.h"
@@ -178,7 +184,11 @@ int main(int argc, char** argv)
     const std::string data = temporary.path();
     core::OnlineCovers covers(library, backend, data + "/caratulas");
     core::Downloads downloads(library, backend, data + "/descargas");
-    views::MainWindow main(library, player, backend, covers, downloads);
+    cutefish::base::Settings preferencesFile(data + "/ajustes.ini");
+    core::Preferences preferences(preferencesFile);
+    core::Updater updater(version::kVersion);
+    core::YouTubeAuth youtubeAuth(backend);
+    views::MainWindow main(library, player, backend, covers, downloads, preferences, updater, youtubeAuth);
     Window& window = main.window();
     window.resize({1100, 700});
     main.show();
@@ -528,9 +538,9 @@ int main(int argc, char** argv)
     }
     main.open({Section::Songs});
 
-    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "0.0.14" &&
+    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "1.0.0" &&
               std::string(version::kAuthor) == "Nathaniel4JC",
-          "nombre Music, versión 0.0.14 y autor Nathaniel4JC");
+          "nombre Music, versión 1.0.0 y autor Nathaniel4JC");
     main.showAbout();
     settle(app);
     Window* aboutWindow = nullptr;
@@ -1160,7 +1170,7 @@ int main(int argc, char** argv)
         core::Player silent(none, std::make_unique<core::SimulatedEngine>());
         core::OnlineCovers noCovers(none, backend, data + "/caratulas");
         core::Downloads noDownloads(none, backend, data + "/descargas");
-        views::MainWindow second(none, silent, backend, noCovers, noDownloads);
+        views::MainWindow second(none, silent, backend, noCovers, noDownloads, preferences, updater, youtubeAuth);
         second.window().resize({1100, 700});
         second.show();
         second.window().grab().savePng(directory + "/17-vacia.png");
@@ -1193,7 +1203,7 @@ int main(int argc, char** argv)
         core::Downloads files(real, backend, data + "/descargas");
         files.start();
         core::Player silent(real, std::make_unique<core::SimulatedEngine>());
-        views::MainWindow third(real, silent, backend, images, files);
+        views::MainWindow third(real, silent, backend, images, files, preferences, updater, youtubeAuth);
         Window& view = third.window();
         view.resize({1100, 700});
         third.show();
@@ -1369,6 +1379,79 @@ int main(int argc, char** argv)
         settle(app);
         check(!player.isPlaying(), "la primera opción del menú del dock pausa");
     }
+
+    // Ajustes: se abre con Ctrl+, y cada opción cambia su preferencia.
+    auto settingsWindow = [&]() -> Window* {
+        for (Window* candidate : app.windows())
+            if (find(candidate->contentView(), "settings"))
+                return candidate;
+        return nullptr;
+    };
+    TestInput::typeKey(window, key::letter(','), ControlModifier);
+    settle(app);
+    Window* settingsWin = settingsWindow();
+    check(settingsWin != nullptr, "Ctrl+, abre Ajustes");
+    if (settingsWin) {
+        settingsWin->grab();
+        const auto toggled = [&](const char* name) {
+            View* view = find(settingsWin->contentView(), name);
+            check(view != nullptr, "Ajustes tiene el control");
+            if (view)
+                TestInput::click(*settingsWin, view->mapToWindow({view->geometry().width / 2, view->geometry().height / 2}));
+            settle(app);
+        };
+        check(preferences.gapless() && !preferences.monoAudio() && !preferences.normalizeVolume(),
+              "Ajustes empieza con los valores de fábrica");
+        toggled("settings-mono");
+        check(preferences.monoAudio(), "Audio mono se enciende desde Ajustes");
+        toggled("settings-gapless");
+        check(!preferences.gapless(), "Reproducción sin cortes se apaga desde Ajustes");
+        toggled("settings-normalize");
+        check(preferences.normalizeVolume(), "Normalizar el volumen se enciende desde Ajustes");
+        // El menú Controles ya pudo encenderlo antes: se pulsa y cambia.
+        const bool crossfadeBefore = preferences.crossfade();
+        toggled("settings-crossfade");
+        check(preferences.crossfade() != crossfadeBefore
+                      && (!preferences.crossfade()
+                          || preferences.effectiveCrossfadeSeconds() == preferences.crossfadeSeconds()),
+              "Fundido cruzado se enciende o apaga desde Ajustes");
+        if (!preferences.crossfade())
+            toggled("settings-crossfade");
+        check(preferences.crossfade() && preferences.effectiveCrossfadeSeconds() >= 1
+                      && preferences.effectiveCrossfadeSeconds() <= 5,
+              "Fundido cruzado encendido aplica sus segundos");
+        if (auto* slider = dynamic_cast<Slider*>(find(settingsWin->contentView(), "settings-crossfade-seconds"))) {
+            slider->setValue(2);
+            if (slider->onMoved)
+                slider->onMoved(2);
+            settle(app);
+            check(preferences.effectiveCrossfadeSeconds() == 2, "el deslizador ajusta los segundos de fundido");
+        }
+        if (auto* policy = dynamic_cast<ComboBox*>(find(settingsWin->contentView(), "settings-update-policy"))) {
+            policy->setCurrentIndex(1);
+            if (policy->onActivated)
+                policy->onActivated(1);
+            settle(app);
+            check(preferences.updatePolicy() == core::UpdatePolicy::Automatic,
+                  "la política de actualizaciones se elige en el desplegable");
+            policy->setCurrentIndex(0);
+            if (policy->onActivated)
+                policy->onActivated(0);
+        }
+        toggled("settings-menubar-player");
+        check(!preferences.menubarPlayer(), "el reproductor de la barra superior se apaga desde Ajustes");
+        toggled("settings-youtube");
+        check(!preferences.youtubeMusic(), "YouTube Music se apaga desde Ajustes");
+        toggled("settings-youtube");
+        settingsWin->grab().savePng(directory + "/51-ajustes.png");
+        TestInput::typeKey(*settingsWin, key::Escape);
+        settle(app);
+        check(settingsWindow() == nullptr, "Escape cierra Ajustes");
+    }
+    main.setYouTubeEnabled(false);
+    if (View* online = find(window.contentView(), "online"))
+        check(!online->isVisible(), "con YouTube Music apagado desaparece su sección");
+    main.setYouTubeEnabled(true);
 
     // Tema oscuro y tamaño mínimo.
     Theme::setCurrent(Theme::dark());
