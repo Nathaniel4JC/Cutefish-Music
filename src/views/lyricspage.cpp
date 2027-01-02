@@ -32,6 +32,12 @@ static constexpr double kUnsung = 0.35;
 static constexpr double kActivePlace = 0.32;
 // Tras mover la letra a mano, lo que tarda en volver a seguir la música.
 static constexpr std::chrono::seconds kFollowAgain {5};
+static constexpr double kLyricsRadius = 14;
+// Radio de la carátula en el panel de reproducción (su placa menos el hueco).
+static constexpr double kBarCoverRadius = 10;
+// La carátula vuela del panel a su sitio en la letra; el resto se funde.
+static constexpr double kOpenTime = 0.36;
+static constexpr double kCloseTime = 0.30;
 
 static double seconds(Clock::duration duration)
 {
@@ -559,11 +565,49 @@ static Image gradientCover(const std::pair<Color, Color>& colors)
     return image;
 }
 
+// Avanza la transición de la letra con los fotogramas de la ventana.
+class LyricsPage::Ticker : public FrameClient
+{
+public:
+    Ticker(Window* window, LyricsPage* owner)
+        : FrameClient(window)
+        , m_owner(owner)
+    {
+    }
+
+    // Empieza (o retoma) la transición desde donde esté.
+    void restart()
+    {
+        m_elapsed = 0;
+        m_last = 0;
+        if (!isTicking())
+            startTicking();
+    }
+
+protected:
+    void tick(uint64_t time) override
+    {
+        const double elapsed = m_last == 0 || time <= m_last ? 1.0 / 60 : double(time - m_last) / 1e9;
+        m_last = time;
+        m_elapsed += elapsed;
+        const double duration = m_owner->m_open ? kOpenTime : kCloseTime;
+        const double progress = duration > 0 ? std::min(1.0, m_elapsed / duration) : 1.0;
+        m_owner->animate(progress);
+        if (progress >= 1.0)
+            stopTicking();
+    }
+
+private:
+    LyricsPage* m_owner;
+    uint64_t m_last = 0;
+    double m_elapsed = 0;
+};
+
 LyricsPage::LyricsPage(core::Player& player, core::Backend& backend)
     : m_player(player)
     , m_backend(backend)
     , m_backdrop(addChild<ImageView>())
-    , m_cover(addChild<CoverView>(14))
+    , m_cover(addChild<CoverView>(kLyricsRadius))
     , m_like(addChild<LikeButton>(player.library(), 36, 22, true))
     , m_title(addWhiteLabel(this, 20, 700))
     , m_artist(addWhiteLabel(this, 15, 400, 0.7))
@@ -575,6 +619,8 @@ LyricsPage::LyricsPage(core::Player& player, core::Backend& backend)
     setName("lyrics");
     m_message->setName("lyrics-message");
     m_like->setName("lyrics-like");
+    m_cover->setName("lyrics-cover");
+    m_backdrop->setName("lyrics-backdrop");
     m_backdrop->setFillMode(ImageView::FillMode::PreserveAspectCrop);
     // La letra se mueve encima sin volver a dibujarlo.
     m_backdrop->setLayered(true);
@@ -597,24 +643,99 @@ LyricsPage::~LyricsPage() = default;
 
 void LyricsPage::open()
 {
-    if (isOpen() || !m_player.current())
+    if (m_open || !m_player.current())
         return;
     // La que falló se busca otra vez.
     if (m_failed)
         m_track = 0;
+    // Al abrirse del todo (no al volver de un cierre a medias), la carátula
+    // sale del panel de reproducción.
+    const bool fromHidden = !isVisible() || m_progress <= 0.0;
+    m_open = true;
+    if (fromHidden) {
+        m_progress = 0;
+        if (coverOrigin) {
+            const RectF origin = coverOrigin();
+            const PointF here = mapToWindow({0, 0});
+            m_flightFrom = {origin.x - here.x, origin.y - here.y, origin.width, origin.height};
+        } else {
+            m_flightFrom = {};
+        }
+    }
+    m_progressFrom = m_progress;
     setVisible(true);
     refresh();
+    // Ya con su geometría: el sitio de la carátula queda listo para el primer
+    // fotograma y no da un salto.
+    if (geometry().width > 0)
+        layout();
+    else
+        applyTransition();
     m_text->start();
     onToggled();
+    if (!window()) {
+        animate(1.0);
+        return;
+    }
+    if (!m_ticker)
+        m_ticker = std::make_unique<Ticker>(window(), this);
+    m_ticker->restart();
 }
 
 void LyricsPage::close()
 {
-    if (!isOpen())
+    if (!m_open)
         return;
-    setVisible(false);
+    m_open = false;
     m_text->stop();
     onToggled();
+    if (!window() || m_progress <= 0.0) {
+        m_progress = 0;
+        applyTransition();
+        setVisible(false);
+        return;
+    }
+    m_progressFrom = m_progress;
+    if (!m_ticker)
+        m_ticker = std::make_unique<Ticker>(window(), this);
+    m_ticker->restart();
+}
+
+void LyricsPage::animate(double progress)
+{
+    const double t = std::clamp(progress, 0.0, 1.0);
+    const double target = m_open ? 1.0 : 0.0;
+    m_progress = m_progressFrom + (target - m_progressFrom) * t;
+    if (t >= 1.0)
+        m_progress = target;
+    applyTransition();
+    if (t >= 1.0 && !m_open)
+        setVisible(false);
+}
+
+void LyricsPage::applyTransition()
+{
+    const double p = std::clamp(m_progress, 0.0, 1.0);
+    const auto smooth = [](double value) {
+        value = std::clamp(value, 0.0, 1.0);
+        return value * value * (3 - 2 * value);
+    };
+    // El fondo desenfocado entra pronto, como un fundido; el texto y lo demás
+    // aparecen cuando la carátula ya va llegando a su sitio.
+    m_backdrop->setOpacity(smooth(p / 0.75));
+    const double content = smooth((p - 0.18) / 0.72);
+    for (View* view : {static_cast<View*>(m_like), static_cast<View*>(m_title), static_cast<View*>(m_artist),
+                       static_cast<View*>(m_text), static_cast<View*>(m_message), static_cast<View*>(m_detail),
+                       static_cast<View*>(m_source)})
+        view->setOpacity(content);
+    // La carátula viaja del panel a su tamaño en la letra, creciendo de radio.
+    const double travel = smooth(p);
+    const auto mix = [travel](double from, double to) { return from + (to - from) * travel; };
+    m_cover->setGeometry({std::round(mix(m_flightFrom.x, m_coverTarget.x)),
+                          std::round(mix(m_flightFrom.y, m_coverTarget.y)),
+                          std::round(mix(m_flightFrom.width, m_coverTarget.width)),
+                          std::round(mix(m_flightFrom.height, m_coverTarget.height))});
+    m_cover->setRadius(mix(kBarCoverRadius, kLyricsRadius));
 }
 
 void LyricsPage::refresh()
@@ -696,7 +817,7 @@ void LyricsPage::layout()
     const double margin = std::round(std::clamp(width * 0.05, 32.0, 72.0));
     const double side = std::round(std::max(120.0, std::min({width * 0.34, height - kTop - 130, 440.0})));
     const double top = std::round(kTop + std::max(0.0, (height - kTop - side - 96) / 2));
-    m_cover->setGeometry({margin, top, side, side});
+    m_coverTarget = {margin, top, side, side};
     placeLabel(m_title, margin, top + side + 18, side, 28);
     placeLabel(m_artist, margin, top + side + 46, side, 22);
     m_like->setGeometry({std::round(margin + (side - 36) / 2), top + side + 76, 36, 36});
@@ -707,6 +828,9 @@ void LyricsPage::layout()
     placeLabel(m_message, left, height / 2 - 14, room, 28);
     placeLabel(m_detail, left, height / 2 + 18, room, 22);
     placeLabel(m_source, left, height - 24, width - left - 16, 18);
+    // Coloca la carátula según el avance de la transición (en reposo, en su
+    // sitio de la letra) y reparte las opacidades.
+    applyTransition();
 }
 
 } // namespace views

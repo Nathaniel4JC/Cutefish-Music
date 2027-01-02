@@ -72,6 +72,8 @@ public:
     void toggleMute();
     // Si la letra está a la vista.
     void setLyricsOpen(bool open);
+    // Rectángulo de la carátula dentro del panel (coordenadas del panel).
+    cutefish::ui::RectF coverRect() const;
 
     // Se pulsó la carátula.
     std::function<void()> onCover;

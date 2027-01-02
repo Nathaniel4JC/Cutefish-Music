@@ -44,6 +44,11 @@ static constexpr double kPanelTintAlpha = 0.6;
 static constexpr double kCollapsedPadding = (PlayerBar::kHeight - kPlateHeight) / 2;
 // Radio interior concéntrico con el exterior: el hueco mide lo mismo en las esquinas.
 static constexpr double kPlateRadius = kPanelRadius - kCollapsedPadding;
+// La carátula va a 8 del borde de la placa; su radio es el de la placa menos
+// ese hueco para que las esquinas guarden la misma distancia que los lados.
+static constexpr double kCoverInset = 8;
+static constexpr double kCoverSize = 48;
+static constexpr double kCoverRadius = kPlateRadius - kCoverInset;
 // Constante de tiempo del despliegue al pasar el puntero, en segundos.
 static constexpr double kRevealTime = 0.07;
 
@@ -151,7 +156,7 @@ protected:
     void paint(Painter& painter) override
     {
         if (isEnabled() && (m_hovered || m_pressed))
-            painter.fillRoundedRect(localRect(), 6, Color {0, 0, 0, uint8_t(m_pressed ? 150 : 110)});
+            painter.fillRoundedRect(localRect(), kCoverRadius, Color {0, 0, 0, uint8_t(m_pressed ? 150 : 110)});
     }
 
     void pointerEnter() override
@@ -210,7 +215,7 @@ PlayerBar::PlayerBar(core::Player& player)
     , m_play(m_leftZone->addChild<IconButton>("play", 44, 28))
     , m_next(m_leftZone->addChild<IconButton>("next", 36, 22))
     , m_like(m_leftZone->addChild<LikeButton>(player.library(), kLikeSize, 18))
-    , m_cover(addChild<CoverView>(6))
+    , m_cover(addChild<CoverView>(kCoverRadius))
     , m_coverButton(addChild<CoverButton>())
     , m_title(addLabel(this, 13, 600))
     , m_subtitle(addLabel(this, 12))
@@ -239,6 +244,7 @@ PlayerBar::PlayerBar(core::Player& player)
     m_mute->setName("mute");
     m_seek->setName("seek");
     m_coverButton->setName("cover");
+    m_cover->setName("player-cover");
     m_coverButton->setOpen(false);
     m_artistLink->setName("player-artist");
     m_artistLink->setToolTip(i18n::tr("Ir al artista"));
@@ -363,6 +369,11 @@ void PlayerBar::setLyricsOpen(bool open)
     m_coverButton->setOpen(open);
 }
 
+RectF PlayerBar::coverRect() const
+{
+    return m_cover->geometry();
+}
+
 void PlayerBar::toggleMute()
 {
     if (m_player.volume() > 0) {
@@ -450,9 +461,9 @@ void PlayerBar::layout()
     m_next->setGeometry({x + 92, centered(36), 36, 36});
     m_like->setGeometry({plate.x - kLikeGap - kLikeSize, centered(kLikeSize), kLikeSize, kLikeSize});
 
-    m_cover->setGeometry({plate.x + 8, plate.y + 8, 48, 48});
+    m_cover->setGeometry({plate.x + kCoverInset, plate.y + kCoverInset, kCoverSize, kCoverSize});
     m_coverButton->setGeometry(m_cover->geometry());
-    const double left = plate.x + 8 + 48 + 12;
+    const double left = plate.x + kCoverInset + kCoverSize + 12;
     const double right = plate.right() - 12;
     placeLabel(m_title, left, plate.y + 6, right - left, 18);
     placeLabel(m_subtitle, left, plate.y + 23, right - left, 17);

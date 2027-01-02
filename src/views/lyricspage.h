@@ -32,7 +32,12 @@ public:
 
     void open();
     void close();
-    bool isOpen() const { return isVisible(); }
+    // Si está abierta (aunque su transición de cierre siga en curso).
+    bool isOpen() const { return m_open; }
+
+    // De dónde sale (y a dónde vuelve) la carátula al abrir la página: el
+    // rectángulo de la carátula del panel, en coordenadas de la ventana.
+    std::function<cutefish::ui::RectF()> coverOrigin;
 
     // Se abrió o se cerró, también sola al quedarse sin canción.
     std::function<void()> onToggled;
@@ -43,6 +48,13 @@ protected:
     void layout() override;
 
 private:
+    class Ticker;
+
+    // Avanza la transición: 0 es la página oculta y 1 la letra del todo.
+    void animate(double progress);
+    // Coloca la carátula entre el panel y su sitio en la letra, y reparte las
+    // opacidades del resto.
+    void applyTransition();
     void refresh();
     void requestLyrics(const core::Track& track);
     void updateBackdrop(const core::Track& track);
@@ -59,6 +71,14 @@ private:
     cutefish::ui::Label* m_message;
     cutefish::ui::Label* m_detail;
     cutefish::ui::Label* m_source;
+    // Transición de entrada y salida.
+    std::unique_ptr<Ticker> m_ticker;
+    bool m_open = false;
+    double m_progress = 0;
+    double m_progressFrom = 0;
+    // Rectángulos de la carátula: de dónde viene y dónde queda en la letra.
+    cutefish::ui::RectF m_flightFrom;
+    cutefish::ui::RectF m_coverTarget;
     // De qué canción es la letra, y con qué se hizo el fondo.
     core::TrackId m_track = 0;
     bool m_failed = false;

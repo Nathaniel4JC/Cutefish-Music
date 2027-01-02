@@ -154,6 +154,7 @@ public:
     explicit CoverView(double radius);
 
     void setRadius(double radius);
+    double radius() const { return m_radius; }
 
     // Vacío: sin álbum.
     void setAlbum(const std::string& artist, const std::string& album, const std::string& image);

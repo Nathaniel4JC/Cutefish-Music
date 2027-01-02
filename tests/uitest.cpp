@@ -538,9 +538,9 @@ int main(int argc, char** argv)
     }
     main.open({Section::Songs});
 
-    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "1.0.5" &&
+    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "1.0.6" &&
               std::string(version::kAuthor) == "Nathaniel4JC",
-          "nombre Music, versión 1.0.5 y autor Nathaniel4JC");
+          "nombre Music, versión 1.0.6 y autor Nathaniel4JC");
     main.showAbout();
     settle(app);
     Window* aboutWindow = nullptr;
@@ -916,8 +916,17 @@ int main(int argc, char** argv)
         View* bar = find(window.contentView(), "player-bar");
         const double songsBarCenter = bar->mapToWindow({bar->geometry().width / 2, 0}).x;
         player.play({3, 4}, 0);
+        const double coverRadius = [&] {
+            auto* panelCover = dynamic_cast<views::CoverView*>(find(window.contentView(), "player-cover"));
+            return panelCover ? panelCover->radius() : 0.0;
+        }();
+        check(std::abs(coverRadius - 10.0) < 0.01, "la carátula del panel tiene el radio concéntrico con la placa");
         click(at("cover"));
         check(page->isVisible() && backend.lyrics.size() == 1, "la carátula del panel abre la letra y la pide");
+        View* flying = find(page, "lyrics-cover");
+        pumpFrames(window, 5);
+        const double flyingWidth = flying ? flying->geometry().width : 0;
+        check(flyingWidth > 50 && flyingWidth < 200, "la carátula crece desde el panel al abrir la letra");
         capture("32-letra-buscando");
         std::string lines;
         const char* const kText[] = {"Primera línea de la canción", "", "Una línea bastante más larga que las demás para que ocupe dos renglones",
@@ -941,6 +950,7 @@ int main(int argc, char** argv)
         settle(app);
         pumpFrames(window, 60);
         capture("33-letra");
+        check(flying && flying->geometry().width > 150, "la carátula termina en su sitio de la letra");
         check(std::abs(bar->mapToWindow({bar->geometry().width / 2, 0}).x - window.size().width / 2.0) < 1.5,
               "el panel queda centrado en la ventana en la letra");
         auto* lyricsLike = dynamic_cast<views::LikeButton*>(find(page, "lyrics-like"));
@@ -1009,11 +1019,13 @@ int main(int argc, char** argv)
         capture("36-letra-sin-tiempos");
         window.resize({1100, 700});
         TestInput::typeKey(window, key::Escape);
-        window.grab();
+        pumpFrames(window, 40);
         check(!page->isVisible(), "Escape la cierra");
         TestInput::typeKey(window, key::letter('l'), ControlModifier);
         check(backend.lyrics.size() == 3, "y ya no se vuelve a pedir");
+        pumpFrames(window, 40);
         main.open({Section::Albums});
+        pumpFrames(window, 40);
         check(!page->isVisible(), "abrir otra sección la cierra");
     }
 

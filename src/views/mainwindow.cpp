@@ -629,6 +629,12 @@ MainWindow::MainWindow(core::Library& library, core::Player& player, core::Backe
     m_window.setContentView(std::move(dropArea));
     m_toast = std::make_unique<Toast>(&m_window);
 
+    // La carátula de la letra sale (y vuelve) de la del panel de reproducción.
+    m_root->lyrics->coverOrigin = [this] {
+        const RectF local = m_root->bar->coverRect();
+        const PointF point = m_root->bar->mapToWindow({local.x, local.y});
+        return RectF {point.x, point.y, local.width, local.height};
+    };
     m_root->sidebar->setPlaylists(library.playlists());
     m_root->sidebar->onSelected = [this](const Destination& destination) { open(destination); };
     m_root->albums->onOpened = [this](const core::Album& album) { openAlbum(album); };
