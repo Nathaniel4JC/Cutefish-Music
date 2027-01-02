@@ -14,6 +14,7 @@
 #include "views/browserpage.h"
 #include "views/equalizerdialog.h"
 #include "views/settingsdialog.h"
+#include "views/transparency.h"
 #include "views/lyricspage.h"
 #include "views/namedialog.h"
 #include "views/nowplaying.h"
@@ -594,8 +595,12 @@ protected:
         row->requestLayout();
         divider->setSidebarWidth(left);
         divider->setGeometry({left - SidebarDivider::kWidth / 2, 0, SidebarDivider::kWidth, height});
-        // El contenido opaco tapa el desenfoque fuera de la barra lateral.
-        m_owner->m_window.setBackgroundBlur({0, 0, width, height}, Theme::current().windowRadius);
+        // El contenido opaco tapa el desenfoque fuera de la barra lateral. Con
+        // la transparencia reducida no se pide desenfoque al compositor.
+        if (reduceTransparency())
+            m_owner->m_window.setBackgroundBlur({}, 0);
+        else
+            m_owner->m_window.setBackgroundBlur({0, 0, width, height}, Theme::current().windowRadius);
     }
 };
 
@@ -717,6 +722,15 @@ MainWindow::MainWindow(core::Library& library, core::Player& player, core::Backe
     m_root->bar->onArtist = [this] { openArtistOf(m_player.current()->id); };
 
     m_window.onActiveChanged = [this] { updateBackground(); };
+    // Si cambia «Reducir transparencia» con la ventana abierta, todo se vuelve
+    // a pintar: barra lateral, panel, cabeceras y el propio fondo de la ventana.
+    m_transparency = transparencyChanged().connect([this] {
+        updateBackground();
+        // El panel cambia entre desenfoque y color liso en su layout.
+        m_root->bar->requestLayout();
+        m_root->requestLayout();
+        m_root->requestPaint();
+    });
     updateBackground();
     buildMenu();
     addShortcuts();
@@ -1473,8 +1487,12 @@ void MainWindow::updateTitle()
 
 void MainWindow::updateBackground()
 {
-    m_window.setBackgroundColor(m_window.isActive() ? ColorId::TranslucentWindowBackground
-                                                    : ColorId::TranslucentWindowBackgroundInactive);
+    // Con la transparencia reducida, el fondo de la ventana es opaco.
+    if (reduceTransparency())
+        m_window.setBackgroundColor(ColorId::Background);
+    else
+        m_window.setBackgroundColor(m_window.isActive() ? ColorId::TranslucentWindowBackground
+                                                        : ColorId::TranslucentWindowBackgroundInactive);
 }
 
 void MainWindow::buildMenu()

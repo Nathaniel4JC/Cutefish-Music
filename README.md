@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg" alt="License: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/version-1.0.6-blue.svg" alt="Version 1.0.6">
+  <img src="https://img.shields.io/badge/version-1.0.7-blue.svg" alt="Version 1.0.7">
   <a href="README.es.md"><img src="https://img.shields.io/badge/idioma-espa%C3%B1ol-blue.svg" alt="Español"></a>
 </p>
 
@@ -33,7 +33,7 @@ It brings the files on your computer and YouTube Music together in one library: 
 - **Synced lyrics** — follow the song word by word over a blurred cover backdrop, with a word-by-word highlight when timings allow. Click any line to jump to that point. On the lyrics page the floating playback panel glides to the centre of the window, then returns to the content when you close the lyrics with the header button or `Escape`.
 - **Nine-band equalizer** — nine bands from **62 Hz to 16 kHz**, each from **−12 to +12 dB**, with built-in presets and your own **saved custom presets**. Open it from **Controls → Equalizer** or with **Ctrl+Shift+E**; settings are remembered across restarts.
 - **Likes and Favourites** — heart songs from the playback panel, the lyrics page, the album/playlist header, or beside each song's name in lists. Likes are stored in the library and gathered in a **Favourites** page in the sidebar (Ctrl+9).
-- **Cutefish-native interface** — a full-height translucent sidebar with a search bar styled like Cutefish Settings, a floating rounded playback panel with frosted glass blur that expands smoothly on hover, header buttons based on the toolkit's `HeaderButton` and `NavigationButtons`, light and dark themes, and the toolkit's native dialogs, menus and drop-downs.
+- **Cutefish-native interface** — a full-height translucent sidebar with a search bar styled like Cutefish Settings, a floating rounded playback panel with frosted glass blur that expands smoothly on hover, header buttons based on the toolkit's `HeaderButton` and `NavigationButtons`, light and dark themes, and the toolkit's native dialogs, menus and drop-downs. It also follows the desktop's **Reduce Transparency** setting: with it on, the sidebar, top bar, player panel and dialogs use solid theme colours instead of blur and glass.
 - **Floating playback panel** — by default it shows only the cover, song details and timeline; hover to expand previous/play/next, the like button, shuffle/repeat/mute and volume. Its frosted backdrop uses the same blur and tint as context menus, and it centres smoothly on the lyrics page.
 - **System language** — the interface follows the language of the Cutefish session (Spanish or English; other languages use English). `CUTEFISH_MUSIC_LANG=es` or `CUTEFISH_MUSIC_LANG=en` overrides it.
 - **Playback essentials** — queue, shuffle, repeat, media keys, MPRIS, top-bar and dock menus, per-song notifications (can be turned off), drag and drop, opening music files from Files, single-instance behaviour, and continuing playback without the window.
@@ -68,7 +68,7 @@ It brings the files on your computer and YouTube Music together in one library: 
 For Debian 13 with Cutefish on 64-bit (amd64) computers. Download the `.deb` from the [latest release](https://github.com/Nathaniel4JC/Cutefish-Music/releases/latest) and install it from the folder where it was saved:
 
 ```sh
-sudo apt install ./cutefish-music-1.0.6.deb
+sudo apt install ./cutefish-music-1.0.7.deb
 ```
 
 `apt` installs any missing dependencies. The app appears in the launcher as **Music** with the Cutefish Music icon. To uninstall it:

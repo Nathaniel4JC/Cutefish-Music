@@ -1,10 +1,12 @@
 #include "views/widgets.h"
 
 #include "i18n.h"
+#include "views/transparency.h"
 
 #include "ui/cell_layout.h"
 #include "ui/color_provider.h"
 #include "ui/painter.h"
+#include "ui/popup_glass.h"
 #include "ui/theme.h"
 #include "ui/window.h"
 
@@ -287,6 +289,58 @@ static Color fromHue(double hue, double saturation, double value)
         return uint8_t(std::lround(255 * (value - value * saturation * std::clamp(std::min(k, 4 - k), 0.0, 1.0))));
     };
     return {channel(5), channel(3), channel(1), 255};
+}
+
+void SurfaceGlass::prepare(Window& window)
+{
+    if (!reduceTransparency() && window.backgroundGlassAvailable())
+        PopupGlass::prepare(window);
+}
+
+bool SurfaceGlass::update(Window& window)
+{
+    const bool dark = Theme::current().darkMode;
+    const bool canGlass = !reduceTransparency() && window.backgroundGlassAvailable();
+    if (m_glass != canGlass || (canGlass && m_darkMode != dark)) {
+        m_glass = canGlass;
+        m_darkMode = dark;
+        if (canGlass) {
+            // El mismo cristal que los diálogos del toolkit: ventana
+            // transparente y texto en gris sobre el cristal.
+            PopupGlass::prepare(window);
+            GlassMaterial glass = popupGlass(dark);
+            // El mismo cristal que los diálogos del toolkit, algo más denso.
+            glass.tintAlpha = 0.8;
+            window.setBackgroundGlass(glass);
+            window.setTranslucentSubpixelText(true);
+        } else {
+            // Sin cristal ni desenfoque: el fondo opaco del tema.
+            window.setBackgroundGlass(std::nullopt);
+            window.setBackgroundBlur({}, 0);
+            window.setTranslucentSubpixelText(false);
+            window.setBackgroundColor(ColorRecipe(ColorId::SecondBackground));
+        }
+        m_width = -1;
+    }
+    if (!canGlass)
+        return false;
+    const SizeF size = window.size();
+    if (size.width > 0 && size.height > 0 && (size.width != m_width || size.height != m_height)) {
+        m_width = size.width;
+        m_height = size.height;
+        window.setBackgroundBlur({0, 0, size.width, size.height}, Theme::current().windowRadius);
+    }
+    return true;
+}
+
+HeaderFill::HeaderFill()
+{
+    setName("header-fill");
+}
+
+void HeaderFill::paint(Painter& painter)
+{
+    painter.fillRect(localRect(), color(ColorId::SecondBackground));
 }
 
 std::pair<Color, Color> coverColors(const std::string& artist, const std::string& album)

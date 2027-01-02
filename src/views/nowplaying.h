@@ -84,6 +84,7 @@ private:
     cutefish::ui::PopupGlass m_glass;
     cutefish::base::Subscription m_changed;
     cutefish::base::Subscription m_positionChanged;
+    cutefish::base::Subscription m_transparency;
 };
 
 // La canción en la barra superior de Cutefish. Aparece al reproducir algo.

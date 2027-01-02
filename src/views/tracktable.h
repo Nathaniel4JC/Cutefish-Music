@@ -114,9 +114,11 @@ private:
 
     cutefish::ui::ListView* m_list;
     cutefish::ui::HeaderBackdrop* m_backdrop;
+    HeaderFill* m_headerFill;
     Header* m_header;
     cutefish::ui::Label* m_empty;
     std::unique_ptr<cutefish::ui::Menu> m_menu;
+    cutefish::base::Subscription m_transparency;
     double m_topInset = kWindowHeaderHeight;
 };
 

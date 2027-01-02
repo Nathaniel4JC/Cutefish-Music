@@ -5,6 +5,7 @@
 #include "core/youtubeauth.h"
 #include "i18n.h"
 #include "version.h"
+#include "views/transparency.h"
 #include "views/widgets.h"
 
 #include "ui/combo_box.h"
@@ -12,7 +13,6 @@
 #include "ui/keys.h"
 #include "ui/label.h"
 #include "ui/painter.h"
-#include "ui/popup_glass.h"
 #include "ui/slider.h"
 #include "ui/switch.h"
 #include "ui/theme.h"
@@ -143,6 +143,10 @@ public:
         m_preferencesChanged = m_preferences.changed.connect([this] { syncPreferences(); });
         m_updaterChanged = m_updater.changed.connect([this] { syncUpdater(); });
         m_authChanged = m_auth.changed.connect([this] { syncAuth(); });
+        m_transparency = transparencyChanged().connect([this] {
+            requestLayout();
+            requestPaint();
+        });
         syncPreferences();
         syncUpdater();
         syncAuth();
@@ -203,27 +207,12 @@ protected:
         const double closeWidth = std::ceil(m_close->sizeHint().width);
         const double closeHeight = std::ceil(m_close->sizeHint().height);
         m_close->setGeometry({width - closeWidth, y, closeWidth, closeHeight});
-        // El compositor desenfoca el fondo tras toda la ventana redondeada.
-        if (Window* w = window(); w && w->backgroundGlassAvailable()) {
-            const SizeF size = w->size();
-            if (size.width > 0 && size.height > 0)
-                w->setBackgroundBlur({0, 0, size.width, size.height}, Theme::current().windowRadius);
-        }
     }
 
     void paint(Painter&) override
     {
-        Window* w = window();
-        if (!w || !w->backgroundGlassAvailable())
-            return;
-        const bool darkMode = Theme::current().darkMode;
-        if (m_darkMode == darkMode)
-            return;
-        m_darkMode = darkMode;
-        // El mismo cristal que el ecualizador y los diálogos del toolkit.
-        GlassMaterial glass = popupGlass(darkMode);
-        glass.tintAlpha = 0.8;
-        w->setBackgroundGlass(glass);
+        if (Window* w = window())
+            m_glass.update(*w);
     }
 
 private:
@@ -392,15 +381,16 @@ private:
     cutefish::base::Subscription m_preferencesChanged;
     cutefish::base::Subscription m_updaterChanged;
     cutefish::base::Subscription m_authChanged;
-    std::optional<bool> m_darkMode;
+    cutefish::base::Subscription m_transparency;
+    SurfaceGlass m_glass;
 };
 
 SettingsDialog::SettingsDialog(Window* parent, core::Preferences& preferences, core::Updater& updater,
                                core::YouTubeAuth& youtubeAuth)
     : m_dialog(std::make_unique<DialogWindow>(parent, i18n::tr("Ajustes"), 464))
 {
-    if (Window* w = m_dialog->window(); w && w->backgroundGlassAvailable())
-        PopupGlass::prepare(*w);
+    if (Window* w = m_dialog->window())
+        SurfaceGlass::prepare(*w);
     Content* content = m_dialog->setContent<Content>(preferences, updater, youtubeAuth);
     content->setCloseAction([this] { m_dialog->close(); });
     m_dialog->window()->addShortcut(NoModifier, key::Escape, [this] { m_dialog->close(); });

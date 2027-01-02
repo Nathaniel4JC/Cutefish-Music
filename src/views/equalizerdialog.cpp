@@ -3,6 +3,7 @@
 #include "core/equalizer.h"
 #include "core/player.h"
 #include "i18n.h"
+#include "views/transparency.h"
 #include "views/widgets.h"
 
 #include "ui/color_id.h"
@@ -13,7 +14,6 @@
 #include "ui/keys.h"
 #include "ui/label.h"
 #include "ui/painter.h"
-#include "ui/popup_glass.h"
 #include "ui/text_field.h"
 #include "ui/theme.h"
 #include "ui/window.h"
@@ -305,6 +305,10 @@ public:
         syncPreset();
         m_reset->onClicked = [this] { m_player.resetEqualizer(); };
         m_changed = player.equalizerChanged.connect([this] { sync(); });
+        m_transparency = transparencyChanged().connect([this] {
+            requestLayout();
+            requestPaint();
+        });
     }
 
     SizeF sizeHint() const override { return {kWidth, contentHeight()}; }
@@ -346,27 +350,14 @@ protected:
         m_reset->setGeometry({0, buttonY, third, buttonHeight});
         m_savePreset->setGeometry({third + gap, buttonY, third, buttonHeight});
         m_close->setGeometry({width - third, buttonY, third, buttonHeight});
-        // El compositor desenfoca el fondo tras toda la ventana redondeada.
-        if (Window* w = window(); w && w->backgroundGlassAvailable()) {
-            const SizeF size = w->size();
-            if (size.width > 0 && size.height > 0)
-                w->setBackgroundBlur({0, 0, size.width, size.height}, Theme::current().windowRadius);
-        }
+        // El cristal (o el fondo opaco, si se reduce la transparencia) se pone
+        // al día al pintar, ya con el tamaño de la ventana.
     }
 
     void paint(Painter&) override
     {
-        Window* w = window();
-        if (!w || !w->backgroundGlassAvailable())
-            return;
-        const bool darkMode = Theme::current().darkMode;
-        if (m_darkMode == darkMode)
-            return;
-        m_darkMode = darkMode;
-        // El mismo cristal que los diálogos del toolkit, con su tinte.
-        GlassMaterial glass = popupGlass(darkMode);
-        glass.tintAlpha = 0.8;
-        w->setBackgroundGlass(glass);
+        if (Window* w = window())
+            m_glass.update(*w);
     }
 
 private:
@@ -483,7 +474,8 @@ private:
     DialogButton* m_close;
     std::vector<BandSlider*> m_bands;
     cutefish::base::Subscription m_changed;
-    std::optional<bool> m_darkMode;
+    cutefish::base::Subscription m_transparency;
+    SurfaceGlass m_glass;
     bool m_saving = false;
 };
 
@@ -492,10 +484,11 @@ EqualizerDialog::EqualizerDialog(Window* parent, core::Player& player,
                                  std::function<void(const std::vector<core::EqualizerPreset>&)> onCustomPresetsChanged)
     : m_dialog(std::make_unique<DialogWindow>(parent, i18n::tr("Ecualizador"), 436))
 {
-    // Como ConfirmDialog: cristal del compositor si está disponible; si no,
-    // la ventana conserva su fondo opaco del tema.
-    if (Window* w = m_dialog->window(); w && w->backgroundGlassAvailable())
-        PopupGlass::prepare(*w);
+    // Como ConfirmDialog: cristal del compositor si está disponible y el
+    // escritorio no pide reducir la transparencia; si no, la ventana conserva
+    // su fondo opaco del tema.
+    if (Window* w = m_dialog->window())
+        SurfaceGlass::prepare(*w);
     Content* content = m_dialog->setContent<Content>(player, std::move(customPresets), std::move(onCustomPresetsChanged));
     content->setCloseAction([this] { m_dialog->close(); });
     m_dialog->window()->addShortcut(NoModifier, key::Escape, [this] { m_dialog->close(); });

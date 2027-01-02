@@ -14,6 +14,8 @@ endif()
 include(GNUInstallDirs)
 include(CTest)
 find_package(CutefishToolkit REQUIRED)
+# La preferencia del escritorio «Reducir transparencia».
+find_package(CutefishClients REQUIRED COMPONENTS appearance)
 find_package(PkgConfig REQUIRED)
 find_package(SQLite3 REQUIRED)
 find_package(Threads REQUIRED)
@@ -71,9 +73,10 @@ add_library(cutefish-music-ui STATIC
     src/views/sidebar.cpp
     src/views/suggestionlist.cpp
     src/views/tracktable.cpp
+    src/views/transparency.cpp
     src/views/widgets.cpp
 )
-target_link_libraries(cutefish-music-ui PUBLIC cutefish-music-core Cutefish::Toolkit)
+target_link_libraries(cutefish-music-ui PUBLIC cutefish-music-core Cutefish::Toolkit Cutefish::AppearanceClient)
 target_compile_options(cutefish-music-ui PRIVATE -Wall -Wextra)
 target_compile_definitions(cutefish-music-ui PRIVATE
     LOGOS_INSTALLED="${CMAKE_INSTALL_FULL_DATADIR}/cutefish-music/logos"
@@ -113,7 +116,7 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/cutefish-music.desktop DESTINATION ${C
 
 if(BUILD_TESTING)
     add_test(NAME version COMMAND cutefish-music --version)
-    set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "Music 1\\.0\\.6")
+    set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "Music 1\\.0\\.7")
 
     add_executable(cutefish-music-uitest tests/uitest.cpp tests/samplelibrary.cpp tests/simulatedengine.cpp)
     target_link_libraries(cutefish-music-uitest PRIVATE cutefish-music-ui)

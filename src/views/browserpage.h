@@ -59,7 +59,9 @@ private:
     size_t m_selected = 0;
     cutefish::ui::ListView* m_list;
     cutefish::ui::HeaderBackdrop* m_backdrop;
+    HeaderFill* m_headerFill;
     TrackTable* m_table;
+    cutefish::base::Subscription m_transparency;
 };
 
 } // namespace views

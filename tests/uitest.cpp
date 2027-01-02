@@ -17,6 +17,7 @@
 #include "views/mainwindow.h"
 #include "views/nowplaying.h"
 #include "views/tracktable.h"
+#include "views/transparency.h"
 #include "i18n.h"
 #include "version.h"
 
@@ -538,9 +539,9 @@ int main(int argc, char** argv)
     }
     main.open({Section::Songs});
 
-    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "1.0.6" &&
+    check(std::string(version::kName) == "Music" && std::string(version::kVersion) == "1.0.7" &&
               std::string(version::kAuthor) == "Nathaniel4JC",
-          "nombre Music, versión 1.0.6 y autor Nathaniel4JC");
+          "nombre Music, versión 1.0.7 y autor Nathaniel4JC");
     main.showAbout();
     settle(app);
     Window* aboutWindow = nullptr;
@@ -772,6 +773,30 @@ int main(int argc, char** argv)
         TestInput::typeKey(*glassWindow, key::Escape);
         settle(app);
     }
+    // Con «Reducir transparencia» en Apariencia, nada pide cristal ni
+    // desenfoque: el fondo es opaco. Se puede cambiar con el panel abierto.
+    views::setReduceTransparency(true);
+    main.showEqualizer();
+    settle(app);
+    Window* flatWindow = equalizerWindow();
+    check(flatWindow != nullptr, "el ecualizador abre con la transparencia reducida");
+    if (flatWindow) {
+        const Image flatImage = flatWindow->grab();
+        check(!TestInput::backgroundGlass(*flatWindow).has_value(), "no pide cristal al compositor");
+        check(flatImage.pixel(4, 4).a == 255, "y el fondo es opaco");
+        views::setReduceTransparency(false);
+        flatWindow->grab();
+        settle(app);
+        check(TestInput::backgroundGlass(*flatWindow).has_value(), "al quitar la reducción vuelve el cristal");
+        views::setReduceTransparency(true);
+        flatWindow->grab();
+        settle(app);
+        check(!TestInput::backgroundGlass(*flatWindow).has_value(), "y al activarla vuelve el fondo opaco");
+        TestInput::typeKey(*flatWindow, key::Escape);
+        settle(app);
+        check(equalizerWindow() == nullptr, "Escape cierra el ecualizador reducido");
+    }
+    views::setReduceTransparency(false);
     TestInput::setGlassAvailable(false);
     // Cierra el menú si la prueba no llegó a elegir la opción.
     if (controls->isOpen())

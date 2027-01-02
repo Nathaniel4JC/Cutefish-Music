@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-GPL--3.0-blue.svg" alt="Licencia: GPL-3.0"></a>
-  <img src="https://img.shields.io/badge/versi%C3%B3n-1.0.6-blue.svg" alt="Versión 1.0.6">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-1.0.7-blue.svg" alt="Versión 1.0.7">
   <a href="README.md"><img src="https://img.shields.io/badge/language-english-blue.svg" alt="English"></a>
 </p>
 
@@ -33,7 +33,7 @@ Reúne los archivos de tu computadora y YouTube Music en una sola biblioteca: ex
 - **Letra sincronizada** — sigue la canción palabra por palabra sobre la carátula desenfocada. Pulsa una línea para saltar a ese punto. En la página de la letra, el panel flotante se centra en la ventana y vuelve a su sitio al cerrarla con el botón de la cabecera o `Escape`.
 - **Ecualizador de nueve bandas** — de **62 Hz a 16 kHz**, cada una de **−12 a +12 dB**, con presets incluidos y tus propios **presets guardados**. Se abre desde **Controles → Ecualizador** o **Ctrl+Mayús+E**; se recuerda entre sesiones.
 - **Me gusta y Favoritos** — marca el corazón en el panel, la letra, la cabecera del álbum o alongside cada canción, y encuéntralas en **Favoritos** (Ctrl+9).
-- **Interfaz nativa de Cutefish** — barra lateral translúcida a todo lo alto con buscador al estilo de Configuración, panel flotante redondeado con desenfoque esmerilado que se despliega al pasar el puntero, botones de cabecera del toolkit, temas claro y oscuro, y los diálogos, menús y desplegables nativos.
+- **Interfaz nativa de Cutefish** — barra lateral translúcida a todo lo alto con buscador al estilo de Configuración, panel flotante redondeado con desenfoque esmerilado que se despliega al pasar el puntero, botones de cabecera del toolkit, temas claro y oscuro, y los diálogos, menús y desplegables nativos. También respeta la opción **Reducir transparencia** del escritorio: con ella activada, la barra lateral, la barra superior, el panel y los diálogos usan colores lisos del tema en vez de desenfoque y cristal.
 - **Panel de reproducción flotante** — en reposo muestra la carátula, los datos y la línea de tiempo; al pasar el puntero aparecen anterior/play/siguiente, el corazón, aleatorio/repetición/silencio y el volumen. Su desenfoque y velo son los mismos que los de los menús contextuales, y se centra suavemente en la página de la letra.
 - **Idioma del sistema** — la interfaz sigue el idioma de la sesión de Cutefish (español o inglés; los demás idiomas usan inglés). `CUTEFISH_MUSIC_LANG=es` o `CUTEFISH_MUSIC_LANG=en` lo fuerza.
 - **Lo esencial de la reproducción** — cola, aleatorio, repetición, teclas multimedia, MPRIS, menús de la barra superior y del dock, avisos por canción (se pueden apagar), arrastrar y soltar, abrir archivos desde Archivos, instancia única y seguir sonando sin la ventana.
@@ -68,7 +68,7 @@ Reúne los archivos de tu computadora y YouTube Music en una sola biblioteca: ex
 Para Debian 13 con Cutefish en equipos de 64 bits (amd64). Descarga el `.deb` de la [última versión](https://github.com/Nathaniel4JC/Cutefish-Music/releases/latest) e instálalo desde la carpeta donde lo guardaste:
 
 ```sh
-sudo apt install ./cutefish-music-1.0.6.deb
+sudo apt install ./cutefish-music-1.0.7.deb
 ```
 
 `apt` instala las dependencias que falten. La aplicación aparece en el lanzador como **Music** con el icono de Cutefish Music. Para desinstalarla:

@@ -176,6 +176,7 @@ private:
     cutefish::base::Subscription m_playbackFailed;
     cutefish::base::Subscription m_coverChanged;
     cutefish::base::Subscription m_downloadsFinished;
+    cutefish::base::Subscription m_transparency;
 };
 
 } // namespace views

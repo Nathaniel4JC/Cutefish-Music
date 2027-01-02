@@ -16,6 +16,10 @@
 #include <string>
 #include <utility>
 
+namespace cutefish::ui {
+class Window;
+}
+
 namespace views {
 
 // Alto de la barra superior de la ventana; el contenido se desplaza por debajo.
@@ -141,6 +145,36 @@ private:
     cutefish::ui::Icon* m_icon;
     cutefish::ui::Label* m_label;
     bool m_prominent;
+};
+
+// El cristal de un diálogo o panel emergente según la preferencia del
+// escritorio: el del compositor si se permite, o un fondo opaco del tema.
+class SurfaceGlass
+{
+public:
+    // Antes de mostrar la ventana: la deja lista para el cristal si se permite.
+    static void prepare(cutefish::ui::Window& window);
+    // Pone al día el cristal o el fondo opaco, y el desenfoque al tamaño de la
+    // ventana. Devuelve true si el compositor dibuja el cristal; entonces quien
+    // llama no pinta fondo propio.
+    bool update(cutefish::ui::Window& window);
+
+private:
+    std::optional<bool> m_glass;
+    std::optional<bool> m_darkMode;
+    double m_width = -1;
+    double m_height = -1;
+};
+
+// Fondo liso para una cabecera fija cuando se reduce la transparencia:
+// sustituye al desenfoque del contenido que se desplaza por debajo.
+class HeaderFill : public cutefish::ui::View
+{
+public:
+    HeaderFill();
+
+protected:
+    void paint(cutefish::ui::Painter& painter) override;
 };
 
 // Los colores, de arriba abajo, de un álbum sin imagen.

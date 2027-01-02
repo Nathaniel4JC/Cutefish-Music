@@ -16,6 +16,7 @@
 #include "views/glyphs.h"
 #include "views/mainwindow.h"
 #include "views/nowplaying.h"
+#include "views/transparency.h"
 #include "i18n.h"
 #include "version.h"
 
@@ -301,6 +302,8 @@ int main(int argc, char** argv)
     // mpv necesita el punto decimal, también si cambia el idioma.
     const auto language = app.languageChanged.connect([] { std::setlocale(LC_NUMERIC, "C"); });
     views::registerGlyphs();
+    // Apariencia del escritorio: si se reduce la transparencia, sin desenfoques.
+    views::TransparencyWatcher transparency;
 
     const std::vector<std::string> files = core::localFiles({argv + std::min(argc, 1), argv + argc});
     core::Instance instance(app.sessionBus());

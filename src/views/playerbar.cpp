@@ -3,6 +3,7 @@
 #include "i18n.h"
 
 #include "core/player.h"
+#include "views/transparency.h"
 
 #include "ui/cell_layout.h"
 #include "ui/color_id.h"
@@ -40,6 +41,9 @@ static constexpr double kBackdropBlur = 8;
 static constexpr double kBackdropSaturation = 2.0;
 // El mismo velo que popupGlass: blanco esmerilado en claro, gris en oscuro.
 static constexpr double kPanelTintAlpha = 0.6;
+// El mismo velo, pero sobre un color liso, cuando se reduce la transparencia.
+static constexpr Color kPanelOpaqueLight = Color::rgb(0xFBFBFD);
+static constexpr Color kPanelOpaqueDark = Color::rgb(0x252528);
 // En reposo el panel rodea el área central con el mismo margen por los cuatro lados.
 static constexpr double kCollapsedPadding = (PlayerBar::kHeight - kPlateHeight) / 2;
 // Radio interior concéntrico con el exterior: el hueco mide lo mismo en las esquinas.
@@ -443,8 +447,10 @@ RectF PlayerBar::plateRect() const
 
 void PlayerBar::layout()
 {
-    if (geometry().width > 0 && geometry().height > 0)
+    if (geometry().width > 0 && geometry().height > 0 && !reduceTransparency())
         setBackdrop({{localRect(), kPanelRadius}}, kBackdropBlur, kBackdropSaturation);
+    else
+        setBackdrop({}, 0);
     const double width = geometry().width;
     const double height = geometry().height;
     const auto centered = [height](double size) { return rounding::centeredStart(height, size); };
@@ -498,7 +504,9 @@ void PlayerBar::paint(Painter& painter)
     const Theme& theme = Theme::current();
     // El fondo imita el cristal de los menús: el velo de popupGlass sobre el
     // desenfoque de setBackdrop, que no admite más que desenfoque y saturación.
-    const Color tint = (theme.darkMode ? Color::rgb(0x2B2B30) : Color::rgb(0xFFFFFF)).withAlpha(kPanelTintAlpha);
+    // Con la transparencia reducida es el mismo velo sobre un color liso.
+    const Color tint = reduceTransparency() ? (theme.darkMode ? kPanelOpaqueDark : kPanelOpaqueLight)
+                                            : (theme.darkMode ? Color::rgb(0x2B2B30) : Color::rgb(0xFFFFFF)).withAlpha(kPanelTintAlpha);
     painter.drawShadow(localRect(), kPanelRadius, kShadowSigma, color(ColorId::ToastShadow), {0, 1});
     painter.drawRoundedRect(localRect(), {kPanelRadius, 0, Corners::Circular},
                             tint, 1, color(ColorId::HeaderSeparator));

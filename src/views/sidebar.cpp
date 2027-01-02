@@ -1,6 +1,7 @@
 #include "views/sidebar.h"
 
 #include "i18n.h"
+#include "views/transparency.h"
 
 #include "views/suggestionlist.h"
 
@@ -260,8 +261,10 @@ void SideBar::layout()
 
 void SideBar::paint(Painter& painter)
 {
-    // Translúcida sobre el desenfoque del compositor, como en Archivos.
-    painter.fillRect(localRect(), Theme::current().background.withAlpha(0.7));
+    // Translúcida sobre el desenfoque del compositor, como en Archivos; con
+    // la transparencia reducida, del color de fondo liso del tema.
+    const Color background = Theme::current().background;
+    painter.fillRect(localRect(), reduceTransparency() ? background : background.withAlpha(0.7));
     const double line = 1 / painter.scale();
     painter.fillRect({geometry().width - line, 0, line, geometry().height}, color(ColorId::HeaderSeparator));
 }

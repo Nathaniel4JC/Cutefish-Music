@@ -1,4 +1,5 @@
 #include "views/covergrid.h"
+#include "views/transparency.h"
 
 #include "ui/header_backdrop.h"
 #include "ui/list_view.h"
@@ -110,11 +111,17 @@ private:
 CoverGrid::CoverGrid()
     : m_list(addChild<ListView>())
     , m_backdrop(addChild<HeaderBackdrop>(m_list))
+    , m_headerFill(addChild<HeaderFill>())
     , m_empty(addLabel(this, 14))
 {
     m_empty->setColor(textAlpha(0.5));
     m_empty->setTextAlignment(Label::TextAlignment::Center);
     m_backdrop->setBaseColor(ColorRecipe(ColorId::SecondBackground));
+    m_headerFill->setVisible(false);
+    m_transparency = transparencyChanged().connect([this] {
+        requestLayout();
+        requestPaint();
+    });
     m_list->setMargins({0, m_topInset + 12, 0, PlayerBar::kListBottomInset});
     m_list->setSpacing(14);
     m_list->createItem = [this] { return std::make_unique<TileRow>(this); };
@@ -166,9 +173,15 @@ void CoverGrid::layout()
     }
     m_list->setRowHeight(tileWidth() + kTextHeight);
     m_list->setGeometry(localRect());
-    m_backdrop->setVisible(m_topInset > 0);
-    if (m_topInset > 0)
+    // La cabecera fija: esmerilada, o lisa si se reduce la transparencia.
+    const bool frosted = m_topInset > 0;
+    const bool reduced = reduceTransparency();
+    m_backdrop->setVisible(frosted && !reduced);
+    m_headerFill->setVisible(frosted && reduced);
+    if (frosted) {
         m_backdrop->setGeometry({0, 0, width, m_topInset});
+        m_headerFill->setGeometry({0, 0, width, m_topInset});
+    }
     if (reflow) {
         m_list->setRowCount((m_items.size() + m_columns - 1) / m_columns);
         m_list->reload();

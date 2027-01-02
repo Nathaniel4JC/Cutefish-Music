@@ -1,4 +1,5 @@
 #include "views/nowplaying.h"
+#include "views/transparency.h"
 
 #include "i18n.h"
 
@@ -117,6 +118,17 @@ NowPlayingPanel::NowPlayingPanel(core::Player& player)
 
     m_changed = player.changed.connect([this] { refresh(); });
     m_positionChanged = player.positionChanged.connect([this] { refreshTime(); });
+    m_transparency = transparencyChanged().connect([this] {
+        if (Window* w = window()) {
+            if (reduceTransparency()) {
+                w->setBackgroundGlass(std::nullopt);
+                w->setBackgroundBlur({}, 0);
+            } else if (w->backgroundGlassAvailable()) {
+                w->setBackgroundBlur({0, 0, kSize.width, kSize.height}, kRadius);
+            }
+            requestPaint();
+        }
+    });
     refresh();
 }
 
@@ -173,9 +185,13 @@ void NowPlayingPanel::layout()
 
 void NowPlayingPanel::paint(Painter& painter)
 {
-    // Con el cristal del compositor, el panel no lleva fondo propio.
-    if (!m_glass.update(*window()))
+    // Con el cristal del compositor, el panel no lleva fondo propio. Si el
+    // escritorio pide reducir la transparencia, un fondo liso del tema.
+    if (reduceTransparency() || !m_glass.update(*window())) {
+        if (reduceTransparency())
+            window()->setBackgroundGlass(std::nullopt);
         painter.fillRoundedRect(localRect(), kRadius, Theme::current().secondBackground);
+    }
 }
 
 NowPlayingItem::NowPlayingItem(core::Player& player)
@@ -281,7 +297,8 @@ void NowPlayingItem::showPanel()
     auto panel = std::shared_ptr<Window>(new Window(&m_item->window(), m_item->popupPlacement(4)));
     PopupGlass::prepare(*panel);
     panel->resize(NowPlayingPanel::kSize);
-    panel->setBackgroundBlur({0, 0, NowPlayingPanel::kSize.width, NowPlayingPanel::kSize.height}, NowPlayingPanel::kRadius);
+    if (!reduceTransparency())
+        panel->setBackgroundBlur({0, 0, NowPlayingPanel::kSize.width, NowPlayingPanel::kSize.height}, NowPlayingPanel::kRadius);
     panel->setContentView(std::make_unique<NowPlayingPanel>(m_player));
     panel->onCloseRequested = [this] { closePanel(); };
     panel->addShortcut(NoModifier, key::Escape, [this] { closePanel(); });

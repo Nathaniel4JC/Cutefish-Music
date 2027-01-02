@@ -1,4 +1,5 @@
 #include "views/tracktable.h"
+#include "views/transparency.h"
 
 #include "i18n.h"
 #include "views/playerbar.h"
@@ -316,6 +317,7 @@ TrackTable::TrackTable(const core::Library& library, core::Player& player, std::
     , m_columns(std::move(columns))
     , m_list(addChild<ListView>())
     , m_backdrop(addChild<HeaderBackdrop>(m_list))
+    , m_headerFill(addChild<HeaderFill>())
     , m_header(addChild<Header>(this))
     , m_empty(addLabel(this, 14))
 {
@@ -325,6 +327,11 @@ TrackTable::TrackTable(const core::Library& library, core::Player& player, std::
     m_backdrop->setBaseColor(ColorRecipe(ColorId::SecondBackground));
     // La cabecera de columnas ya dibuja su propia línea inferior.
     m_backdrop->setSeparatorVisible(false);
+    m_headerFill->setVisible(false);
+    m_transparency = transparencyChanged().connect([this] {
+        requestLayout();
+        requestPaint();
+    });
     m_list->setRowHeight(kRowHeight);
     m_list->setMargins({0, m_topInset + kHeaderHeight + 4, 0, PlayerBar::kListBottomInset});
     m_list->createItem = [this] { return std::make_unique<Row>(this); };
@@ -584,14 +591,19 @@ void TrackTable::layout()
     const double width = geometry().width;
     const double height = geometry().height;
     if (m_topInset > 0) {
-        m_backdrop->setVisible(true);
+        // Esmerilada, o lisa si el escritorio pide reducir la transparencia.
+        const bool reduced = reduceTransparency();
+        m_backdrop->setVisible(!reduced);
+        m_headerFill->setVisible(reduced);
         m_backdrop->setGeometry({0, 0, width, m_topInset + kHeaderHeight});
+        m_headerFill->setGeometry({0, 0, width, m_topInset + kHeaderHeight});
         m_header->setGeometry({0, m_topInset, width, kHeaderHeight});
         m_list->setGeometry({0, 0, width, height});
         placeLabel(m_empty, 0, m_topInset + kHeaderHeight, width,
                    std::min(160.0, std::max(0.0, height - m_topInset - kHeaderHeight)));
     } else {
         m_backdrop->setVisible(false);
+        m_headerFill->setVisible(false);
         m_header->setGeometry({0, 0, width, kHeaderHeight});
         m_list->setGeometry({0, kHeaderHeight, width, std::max(0.0, height - kHeaderHeight)});
         placeLabel(m_empty, 0, kHeaderHeight, width, std::min(160.0, std::max(0.0, height - kHeaderHeight)));

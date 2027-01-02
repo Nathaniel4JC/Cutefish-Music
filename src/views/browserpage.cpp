@@ -1,4 +1,5 @@
 #include "views/browserpage.h"
+#include "views/transparency.h"
 
 #include "i18n.h"
 #include "views/playerbar.h"
@@ -70,6 +71,7 @@ BrowserPage::BrowserPage(const core::Library& library, core::Player& player, Fie
     , m_field(field)
     , m_list(addChild<ListView>())
     , m_backdrop(addChild<HeaderBackdrop>(m_list))
+    , m_headerFill(addChild<HeaderFill>())
     , m_table(addChild<TrackTable>(library, player,
                                    field == Field::Artist
                                            ? std::vector<Column> {Column::Number, Column::Title, Column::Duration, Column::Album}
@@ -77,6 +79,11 @@ BrowserPage::BrowserPage(const core::Library& library, core::Player& player, Fie
                                                                   Column::Artist, Column::Album}))
 {
     m_backdrop->setBaseColor(ColorRecipe(ColorId::SecondBackground));
+    m_headerFill->setVisible(false);
+    m_transparency = transparencyChanged().connect([this] {
+        requestLayout();
+        requestPaint();
+    });
     m_list->setRowHeight(36);
     m_list->setMargins({0, kWindowHeaderHeight + 4, 0, PlayerBar::kListBottomInset});
     m_list->createItem = [] { return std::make_unique<Row>(); };
@@ -131,6 +138,10 @@ void BrowserPage::layout()
     const double left = listWidth();
     m_list->setGeometry({0, 0, left, geometry().height});
     m_backdrop->setGeometry({0, 0, left, kWindowHeaderHeight});
+    m_headerFill->setGeometry({0, 0, left, kWindowHeaderHeight});
+    const bool reduced = reduceTransparency();
+    m_backdrop->setVisible(!reduced);
+    m_headerFill->setVisible(reduced);
     m_table->setGeometry({left + 1, 0, std::max(0.0, geometry().width - left - 1), geometry().height});
 }
 

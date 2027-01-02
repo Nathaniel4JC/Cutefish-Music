@@ -52,7 +52,9 @@ private:
     size_t m_columns = 1;
     cutefish::ui::ListView* m_list;
     cutefish::ui::HeaderBackdrop* m_backdrop;
+    HeaderFill* m_headerFill;
     cutefish::ui::Label* m_empty;
+    cutefish::base::Subscription m_transparency;
     double m_topInset = kWindowHeaderHeight;
 };
 
